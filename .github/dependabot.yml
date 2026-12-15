@@ -53,12 +53,17 @@ updates:
       # glob 7, or replace it.
       - dependency-name: glob
 
-      # TypeScript 7 (the native compiler) ships only the `tsc` binary and no JavaScript API:
-      # `require("typescript")` has no main entry. Two architecture tests use that API
-      # (src/__tests__/architecture/complexity.ts and k2-code-quality.test.ts: createSourceFile,
-      # SyntaxKind, forEachChild), so the TypeScript 7.0.2 bump (PR #113) fails the typecheck in
-      # architecture-checks. Minor and patch updates still flow; revisit the major when those two
-      # files move off the compiler API.
+      # TypeScript 7 (the native compiler) ships only the `tsc` binary and no JavaScript API
+      # (`require("typescript")` has no main entry). The 7.0.2 bump (PR #113, run 49484766850)
+      # was checked locally and has two blockers:
+      #   1. src/__tests__/architecture/complexity.ts and k2-code-quality.test.ts use the
+      #      compiler API (createSourceFile, SyntaxKind, forEachChild): 58 typecheck errors.
+      #      Importing a `typescript-api` alias of 5.9.3 in those two files fixes them.
+      #   2. @stryker-mutator/core (10.1.1, the latest) calls ts.parseConfigFileTextToJson from
+      #      the root `typescript` in sandbox/ts-config-preprocessor.js, which does not exist in
+      #      7.x: `stryker run` dies with "ts.parseConfigFileTextToJson is not a function". Core
+      #      declares no `typescript` dependency, so an npm override cannot point it elsewhere.
+      # Minor and patch updates still flow. Revisit the major when Stryker supports TypeScript 7.
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
