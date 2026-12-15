@@ -50,3 +50,21 @@ updates:
       # This silences the UPDATE, not the ALERT: alert #12 stays open on the Dependabot page
       # unless dismissed there as "risk is tolerable". Re-check when Stryker relaxes the pin.
       - dependency-name: minimatch
+
+      # GHSA-c6wh-w8c3-cv3g (medium, alert #20) needs glob >= 14.0.6. The only glob in the
+      # tree is 7.2.3, pulled by license-checker@25.0.1 -> read-installed -> read-package-json@2.1.2
+      # (^7.1.1), and license-checker 25.0.1 is its latest release. Forcing glob 14 with an
+      # npm override would break read-package-json, which uses the callback API removed after
+      # glob 7. Without this entry Dependabot reports security_update_not_possible and the
+      # job goes red daily (run 49481310620).
+      #
+      # Accepted risk, not an oversight. The bug is an absolute `ignore` pattern being bypassed
+      # when the root/cwd path contains braces; read-package-json passes no ignore option, and
+      # license-checker only runs in CI (quality-gate.yml) as a dev tool and never ships; the
+      # runtime dependencies are @modelcontextprotocol/sdk and zod, so `npm audit --omit=dev`
+      # stays clean.
+      #
+      # This silences the UPDATE, not the ALERT: alert #20 stays open on the Dependabot page
+      # unless dismissed there as "risk is tolerable". Re-check when license-checker moves off
+      # glob 7, or replace it.
+      - dependency-name: glob
