@@ -35,22 +35,6 @@ updates:
         patterns:
           - "*"
     ignore:
-      # GHSA-g3hv-75wg-m249 (moderate) needs minimatch >= 11.0.1, which nothing here can
-      # reach: @stryker-mutator/core pins minimatch ~10.2.4, and so does the latest Stryker
-      # (10.1.1, checked 2026-11-12) — upgrading Stryker does NOT lift the pin. archunit
-      # wants ^10.0.1. Without this entry Dependabot reports security_update_not_possible
-      # and the job goes red daily.
-      #
-      # Accepted risk, not an oversight. The advisory is a DoS that needs an
-      # ATTACKER-CONTROLLED glob pattern; the only patterns here are the static ones in
-      # stryker.conf.json, read by a dev-time mutation runner. minimatch is dev-only and
-      # never ships — the runtime dependencies are @modelcontextprotocol/sdk and zod, which
-      # is why `npm audit --omit=dev` stays clean.
-      #
-      # This silences the UPDATE, not the ALERT: alert #12 stays open on the Dependabot page
-      # unless dismissed there as "risk is tolerable". Re-check when Stryker relaxes the pin.
-      - dependency-name: minimatch
-
       # GHSA-c6wh-w8c3-cv3g (medium, alert #20) needs glob >= 14.0.6. The only glob in the
       # tree is 7.2.3, pulled by license-checker@25.0.1 -> read-installed -> read-package-json@2.1.2
       # (^7.1.1), and license-checker 25.0.1 is its latest release. Forcing glob 14 with an
@@ -68,3 +52,13 @@ updates:
       # unless dismissed there as "risk is tolerable". Re-check when license-checker moves off
       # glob 7, or replace it.
       - dependency-name: glob
+
+      # TypeScript 7 (the native compiler) ships only the `tsc` binary and no JavaScript API:
+      # `require("typescript")` has no main entry. Two architecture tests use that API
+      # (src/__tests__/architecture/complexity.ts and k2-code-quality.test.ts: createSourceFile,
+      # SyntaxKind, forEachChild), so the TypeScript 7.0.2 bump (PR #113) fails the typecheck in
+      # architecture-checks. Minor and patch updates still flow; revisit the major when those two
+      # files move off the compiler API.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
