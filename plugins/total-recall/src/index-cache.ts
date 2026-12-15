@@ -22,37 +22,76 @@ export interface CacheEntry {
   updated?: string;      // ISO time: the tie-breaker, newest first
 }
 
-const DEFAULT_MAX_ENTRIES = 300;   // about 10k tokens at 30-40 tokens per line
+const DEFAULT_MAX_ENTRIES = 300;
+// Claude Code replaces hook context above 10,000 chars with a ~2 KB preview (Task 0, step 3).
+// The index shares that limit with the retrieval instructions (~1.2 KB) and the optional
+// architecture summary, so it gets 7,000 chars by default.
+const DEFAULT_CHAR_BUDGET = 7000;
+// Room kept for the "(N more memories are not listed …)" footer.
+const FOOTER_RESERVE = 120;
 
-// Progressive context disclosure: the index is injected into every session, so its cost must not
-// grow with the vault. Above the cap, keep no-prune memories first, then the most important, then
-// the most recently updated; the count line still shows the real total and a last line says how
-// many were left out. They remain reachable through search_index and recall_memory.
+export type IndexLineFormat = 'compact' | 'full';
+
 export function maxIndexEntries(): number {
   const v = loadConfig().indexMaxEntries;
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : DEFAULT_MAX_ENTRIES;
 }
 
-function keepTop(entries: CacheEntry[], max: number): CacheEntry[] {
-  const rank = (e: CacheEntry): [number, number, string] =>
-    [e.tags.includes(NO_PRUNE_TAG) ? 1 : 0, e.importance ?? 0.5, e.updated ?? ''];
-  const kept = [...entries].sort((a, b) => {
-    const [pa, ia, ua] = rank(a), [pb, ib, ub] = rank(b);
-    return pb - pa || ib - ia || (ua < ub ? 1 : ua > ub ? -1 : 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-  }).slice(0, max);
-  return kept.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+export function indexCharBudget(): number {
+  const v = loadConfig().indexCharBudget;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : DEFAULT_CHAR_BUDGET;
 }
 
-export function renderIndexCache(entries: CacheEntry[], max: number = maxIndexEntries()): string {
+export function indexLineFormat(): IndexLineFormat {
+  return loadConfig().indexLineFormat === 'full' ? 'full' : 'compact';
+}
+
+const byKey = (a: CacheEntry, b: CacheEntry): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+// Priority order: no-prune first, then importance, then newest, then key (stable).
+function ranked(entries: CacheEntry[]): CacheEntry[] {
+  const rank = (e: CacheEntry): [number, number, string] =>
+    [e.tags.includes(NO_PRUNE_TAG) ? 1 : 0, e.importance ?? 0.5, e.updated ?? ''];
+  return [...entries].sort((a, b) => {
+    const [pa, ia, ua] = rank(a), [pb, ib, ub] = rank(b);
+    return pb - pa || ib - ia || (ua < ub ? 1 : ua > ub ? -1 : 0) || byKey(a, b);
+  });
+}
+
+function renderLine(m: CacheEntry, format: IndexLineFormat): string {
+  if (format === 'compact') return `- ${m.key}`;
+  const tags = m.tags.slice(0, 3).join(', ') + (m.tags.length > 3 ? ', ...' : '');
+  return `- ${m.key}: ${m.title.slice(0, 40)} [${tags}] (${m.category})`;
+}
+
+// Progressive context disclosure: the index is injected into every session, so its size must
+// not grow with the vault, and it must stay under the host's hook-output limit. Entries are
+// taken in priority order until either the count cap (`max`, 0 = none) or the character
+// budget (`budget`, 0 = none) is reached. Lines are then sorted by key so the file is stable.
+export function renderIndexCache(
+  entries: CacheEntry[],
+  max: number = maxIndexEntries(),
+  budget: number = indexCharBudget(),
+  format: IndexLineFormat = indexLineFormat(),
+): string {
   const total = entries.length;
-  const listed = max > 0 && total > max ? keepTop(entries, max) : entries;
-  const lines = [`${total}`];
-  for (const m of listed) {
-    const tags = m.tags.slice(0, 3).join(', ') + (m.tags.length > 3 ? ', ...' : '');
-    lines.push(`- ${m.key}: ${m.title.slice(0, 40)} [${tags}] (${m.category})`);
+  const header = `${total}`;
+  // Only rank if we're actually cutting entries; otherwise preserve the given order
+  const willCut = (max > 0 && total > max) || (budget > 0 && total > 0);
+  const candidates = willCut ? ranked(entries).slice(0, max) : entries;
+  const kept: CacheEntry[] = [];
+  // Account for header + newline + footer reserve in the budget
+  let used = header.length + 1 + FOOTER_RESERVE; // +1 for the header's newline
+  for (const e of candidates) {
+    const cost = renderLine(e, format).length + 1; // +1 for the newline
+    if (budget > 0 && used + cost > budget) break;
+    kept.push(e);
+    used += cost;
   }
-  if (listed.length < total) {
-    lines.push(`(${total - listed.length} more memories are not listed here: use search_index or recall_memory to find them)`);
+  // Always sort kept entries by key for a stable output
+  const lines = [header, ...kept.sort(byKey).map((m) => renderLine(m, format))];
+  if (kept.length < total) {
+    lines.push(`(${total - kept.length} more memories are not listed here: use search_index or recall_memory to find them)`);
   }
   return lines.join('\n');
 }
