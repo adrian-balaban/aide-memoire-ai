@@ -4,22 +4,19 @@
 # the only place they run. release.yml requires this check to be green on the same
 # commit (plan §8.2 step 6).
 #
-# Runs when anything an architecture test can observe changes: the architecture
-# folder, the production source, the production ADL, or the workflow itself.
+# Runs on every push to main. On pull requests it runs only when anything an architecture
+# test can observe changes: the architecture folder, the production source, the production
+# ADL, or the workflow itself.
 name: architecture-checks
 
 on:
+  # No `paths` filter on push: release.yml requires this check on the exact commit the quality
+  # gate validated, so a main commit that touched none of the paths below (a Dependabot or
+  # docs-only change) used to have no check at all and the release job failed with an empty
+  # conclusion (runs 49485720842 and 49488960593). The filter stays on pull_request, where
+  # skipping is harmless and saves a run.
   push:
     branches: [main]
-    paths:
-      - 'plugins/total-recall/architecture/**'
-      - 'plugins/total-recall/src/__tests__/architecture/**'
-      - 'plugins/total-recall/src/**'
-      - 'plugins/total-recall/vitest.katas.config.ts'
-      - 'plugins/total-recall/scripts/loadtest.ts'
-      - 'plugins/total-recall/scripts/loadtest-budget.json'
-      - 'plugins/total-recall/package.json'
-      - '.github/workflows/architecture-checks.yml'
   pull_request:
     branches: [main]
     paths:
