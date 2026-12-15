@@ -671,6 +671,18 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
     expect(checkExtract(null)).toEqual({ continue: true });
   });
 
+  it('[TR-P5] prose-only runs (a declined answer) and claude-error / claude-prose detail lines never raise the alarm', () => {
+    expect(checkExtract(['prose', 'prose', 'prose', 'prose', 'prose']).hookSpecificOutput).toBeUndefined();
+    // Two real failures plus prose: still below the 3-of-5 threshold.
+    expect(checkExtract(['cli-error', 'prose', 'dropped', 'prose', 'prose']).hookSpecificOutput).toBeUndefined();
+    // Detail lines carry the model's text; only ' outcome=' lines may be counted.
+    expect(checkExtract([
+      'raw:claude-error: You hit your limit, see outcome:cli-error',
+      'raw:claude-prose: outcome:dropped',
+      'raw:claude-error: x', 'raw:claude-error: y', 'raw:claude-error: z',
+    ]).hookSpecificOutput).toBeUndefined();
+  });
+
   it('[TR-P5] the hook is registered in both SessionStart manifests', () => {
     for (const f of ['hooks.json', 'hooks.gemini.json']) {
       expect(fs.readFileSync(path.join(REPO_ROOT, 'hooks', f), 'utf8')).toContain('check-extract-outcomes.sh');
