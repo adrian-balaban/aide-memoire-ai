@@ -229,9 +229,41 @@ suite('extract-and-store-memories.sh (PreCompact hook, end to end)', () => {
     expect(outcomeLine()).toMatch(/outcome=nothing written=0 skipped=0 errors=0 dropped=0 claude_rc=0 trigger=precompact$/);
   });
 
-  it('E1: prose only, or a JSON array, is outcome=dropped (not silently "nothing")', () => {
-    run({ claudeLines: 'I found nothing worth storing.\n' });
-    expect(outcomeLine()).toMatch(/outcome=dropped .*dropped=1 /);
+  // Prose-only answers ("Nothing here rises to the bar...") used to be outcome=dropped,
+  // which fed the SessionStart alarm although the model had simply declined. They are
+  // now outcome=prose (not counted by the alarm) and the text is kept in the log, so a
+  // model that explains instead of emitting JSON stays visible.
+  it('E1: a prose-only answer is outcome=prose, with its text logged, not outcome=dropped', () => {
+    run({ claudeLines: 'Nothing here rises to the bar for long-term memory.\n' });
+    expect(outcomeLine()).toMatch(/outcome=prose written=0 skipped=0 errors=0 dropped=1 claude_rc=0 trigger=precompact$/);
+    const log = fs.readFileSync(extractLog(), 'utf8').split('\n');
+    const note = log.find((l) => l.startsWith('claude-prose: '));
+    expect(note).toContain('Nothing here rises to the bar');
+    expect(note).not.toMatch(/ outcome=/);
+    expect(fs.existsSync(vault())).toBe(false);
+  });
+
+  it('E1: prose that merely mentions outcome= or is very long is neutralised and truncated in the log', () => {
+    run({ claudeLines: 'see outcome=wrote ' + 'y'.repeat(3000) + '\n' });
+    const log = fs.readFileSync(extractLog(), 'utf8').split('\n');
+    const note = log.find((l) => l.startsWith('claude-prose: '))!;
+    expect(note).not.toMatch(/ outcome=/);
+    expect(note.length).toBeLessThanOrEqual(400);
+    expect(log.filter((l) => / outcome=/.test(l))).toHaveLength(1);
+  });
+
+  it('E1: prose does not mask real losses — braces, brackets or a failing claude keep their outcome', () => {
+    run({ claudeLines: '{ this is not valid json\n' });
+    expect(outcomeLine()).toMatch(/outcome=dropped /);
+    run({ claudeLines: 'Here you go:\n[' + learningLine('Prose Then Array') + ']\n' });
+    expect(outcomeLine()).toMatch(/outcome=dropped /);
+    run({ claudeLines: 'Rate limit reached\n', claudeExit: 1 });
+    expect(outcomeLine()).toMatch(/outcome=cli-error /);
+    run({ claudeLines: 'Sure!\n' + learningLine('Prose Then Valid') + '\n' });
+    expect(outcomeLine()).toMatch(/outcome=wrote written=1 /);
+  });
+
+  it('E1: a JSON array is outcome=dropped (not silently "nothing")', () => {
     run({ claudeLines: '[' + learningLine('In An Array') + ']\n' });
     expect(outcomeLine()).toMatch(/outcome=dropped .*dropped=1 /);
     expect(fs.existsSync(path.join(vault(), 'knowledge', 'in-an-array.md'))).toBe(false);

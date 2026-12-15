@@ -121,13 +121,17 @@ TR_EXTRACT_RUNNING=1 "$CLAUDE_BIN" -p "$EXTRACT_PROMPT" --tools "" --strict-mcp-
 CLAUDE_RC=${PIPESTATUS[0]}
 set -e
 cat "$STORE_ERR" >>"$EXTRACT_LOG" 2>/dev/null || true
+# First 300 printable chars of claude's stdout, on one line. "outcome=" is neutralised:
+# check-extract-outcomes.sh greps ' outcome=' lines, and the claude-error / claude-prose
+# lines must never count as one.
+claude_snippet() {
+  head -c 300 "$CLAUDE_OUT" 2>/dev/null | tr '\n\r\t' '   ' | tr -cd '[:print:]' | sed 's/outcome=/outcome:/g' || true
+}
 # `claude -p` reports API, usage-limit and auth failures as plain text on STDOUT (rc=1),
 # which store-learning counts as one unparseable "dropped" line and discards, so a
-# cli-error run used to say nothing about WHY. Keep the first 300 printable chars.
-# "outcome=" is neutralised: check-extract-outcomes.sh greps ' outcome=' lines, and
-# the claude-error line must never count as one.
+# cli-error run used to say nothing about WHY.
 if [ "${CLAUDE_RC:-0}" -ne 0 ]; then
-  CLAUDE_ERR=$(head -c 300 "$CLAUDE_OUT" 2>/dev/null | tr '\n\r\t' '   ' | tr -cd '[:print:]' | sed 's/outcome=/outcome:/g' || true)
+  CLAUDE_ERR=$(claude_snippet)
   printf 'claude-error: %s\n' "${CLAUDE_ERR:-<no output>}" >>"$EXTRACT_LOG" 2>/dev/null || true
 fi
 
@@ -138,6 +142,15 @@ N_WRITTEN=${N_WRITTEN:-0}; N_SKIPPED=${N_SKIPPED:-0}; N_ERRORS=${N_ERRORS:-0}; N
 if [ "$N_WRITTEN" -gt 0 ]; then OUTCOME=wrote
 elif [ "${CLAUDE_RC:-0}" -ne 0 ]; then OUTCOME=cli-error
 elif [ -z "$SUMMARY" ]; then OUTCOME=store-error
+elif [ "$N_ERRORS" -eq 0 ] && [ "$N_DROPPED" -gt 0 ] && ! grep -qE '^[[:space:]]*[{[]' "$CLAUDE_OUT" 2>/dev/null; then
+  # The model answered in prose only ("Nothing here rises to the bar...") instead of printing
+  # nothing: no line even tries to be JSON. That is a declined run, not a lost learning, so it
+  # must not feed the SessionStart alarm (check-extract-outcomes.sh counts only cli-error,
+  # store-error and dropped). The text stays in the log, so a model that explains real
+  # learnings instead of emitting JSON is still visible. A line starting with { or [ (a
+  # pretty-printed object, an array, broken JSON) stays outcome=dropped.
+  OUTCOME=prose
+  printf 'claude-prose: %s\n' "$(claude_snippet)" >>"$EXTRACT_LOG" 2>/dev/null || true
 elif [ "$N_DROPPED" -gt 0 ] || [ "$N_ERRORS" -gt 0 ]; then OUTCOME=dropped
 else OUTCOME=nothing; fi
 VERSION=$(PKG="$SCRIPT_DIR/../../package.json" "$NODE_BIN" -e 'try{process.stdout.write(String(require(process.env.PKG).version||"unknown"))}catch{process.stdout.write("unknown")}' 2>/dev/null || echo unknown)

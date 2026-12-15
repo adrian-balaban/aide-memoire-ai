@@ -2,12 +2,13 @@
 set -euo pipefail
 
 # E4: surface PreCompact extraction failures at session start. extract-and-store-
-# memories.sh appends one `... outcome=<wrote|nothing|dropped|cli-error|store-error> ...`
+# memories.sh appends one `... outcome=<wrote|nothing|prose|dropped|cli-error|store-error> ...`
 # line per run to ~/.total-recall/.extract.log. When at least FAIL_MIN of the last
 # WINDOW runs ended in `cli-error`, `store-error` or `dropped` (the model answered but
 # nothing was parseable), tell the user once per session start: otherwise a persistent
 # failure just means "nothing was ever stored" with no signal. A single chatty run
-# (one `dropped`) is normal, hence the window. No log, no outcome lines (an old log
+# (one `dropped`) is normal, hence the window. `prose` (the model answered in plain text
+# and nothing looked like JSON) is deliberately NOT counted: it is a declined run. No log, no outcome lines (an old log
 # from before 1.6.4) or a healthy window → silent. The warning text is STATIC, like
 # check-sync-errors.sh, so log content can never break the hook's JSON output.
 
