@@ -76,14 +76,12 @@ export function renderIndexCache(
 ): string {
   const total = entries.length;
   const header = `${total}`;
-  // Only rank if we're actually cutting entries; otherwise preserve the given order
-  const willCut = (max > 0 && total > max) || (budget > 0 && total > 0);
-  const candidates = willCut ? ranked(entries).slice(0, max) : entries;
+  // max = 0 means no count cap: rank everything, never slice(0, 0).
+  const candidates = max > 0 ? ranked(entries).slice(0, max) : ranked(entries);
   const kept: CacheEntry[] = [];
-  // Account for header + newline + footer reserve in the budget
-  let used = header.length + 1 + FOOTER_RESERVE; // +1 for the header's newline
+  let used = header.length + FOOTER_RESERVE;
   for (const e of candidates) {
-    const cost = renderLine(e, format).length + 1; // +1 for the newline
+    const cost = renderLine(e, format).length + 1; // +1 for the newline before the line
     if (budget > 0 && used + cost > budget) break;
     kept.push(e);
     used += cost;

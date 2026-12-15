@@ -580,7 +580,7 @@ describe('renderIndexCache — character budget and compact format', () => {
     title: `Title ${i}`,
     tags: extra.tags ?? ['a', 'b'],
     category: 'knowledge',
-    importance: extra.importance,
+    ...(extra.importance !== undefined ? { importance: extra.importance } : {}),
     updated: extra.updated ?? `2026-01-${String((i % 28) + 1).padStart(2, '0')}T00:00:00.000Z`,
   });
 
@@ -608,12 +608,20 @@ describe('renderIndexCache — character budget and compact format', () => {
       mk(2, { importance: 0.9 }),
       mk(3, { importance: 0.1, tags: ['no-prune'] }),
     ];
-    // room for the header, the footer and exactly two lines (compact: each line ~31 chars + 1 newline)
-    // Add extra buffer to ensure entries fit: 2 (header+newline) + 2*32 (entries+newlines) + 150 (footer)
-    const out = renderIndexCache(entries, 0, 2 + 2 * 32 + 150, 'compact');
+    // Room for the header ("3"), the 120-char footer reserve and exactly two lines; a third
+    // line would overflow by 1, so this pins the ranking, not just the budget.
+    const line = '- knowledge/memory-number-0001'.length + 1;
+    const out = renderIndexCache(entries, 0, '3'.length + 120 + 3 * line - 1, 'compact');
     expect(out).toContain('memory-number-0003');
     expect(out).toContain('memory-number-0002');
     expect(out).not.toContain('memory-number-0001');
+  });
+
+  it('max 0 (no count cap) with a budget still lists entries', () => {
+    const entries = Array.from({ length: 50 }, (_, i) => mk(i));
+    const out = renderIndexCache(entries, 0, 600, 'compact');
+    expect(out.split('\n').filter((l) => l.startsWith('- ')).length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThanOrEqual(600);
   });
 
   it('budget 0 means no character limit', () => {
