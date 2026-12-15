@@ -37,7 +37,7 @@ const extractLog = () => path.join(tmpHome, '.total-recall', '.extract.log');
 // assert whether the hook reached the extract step at all, then emits the canned
 // output from $TR_CLAUDE_LINES_FILE (if set) and exits with $TR_CLAUDE_EXIT (default 0).
 const CLAUDE_STUB = `#!/usr/bin/env bash
-cat > /dev/null
+if [ -n "\${TR_CLAUDE_STDIN_FILE:-}" ]; then cat > "$TR_CLAUDE_STDIN_FILE"; else cat > /dev/null; fi
 [ -n "\${TR_CLAUDE_ARGS_FILE:-}" ] && printf '%s\\n' "$@" > "$TR_CLAUDE_ARGS_FILE"
 [ -n "\${TR_CLAUDE_ENV_FILE:-}" ] && printf '%s' "\${TR_EXTRACT_RUNNING:-}" > "$TR_CLAUDE_ENV_FILE"
 [ -n "\${TR_CLAUDE_MARKER:-}" ] && touch "$TR_CLAUDE_MARKER"
@@ -59,6 +59,7 @@ function runHook(stdinJson: string, opts: {
     TR_CLAUDE_MARKER: claudeMarker,
     TR_CLAUDE_ARGS_FILE: path.join(tmpHome, 'claude-args.txt'),
     TR_CLAUDE_ENV_FILE: path.join(tmpHome, 'claude-env.txt'),
+    TR_CLAUDE_STDIN_FILE: path.join(tmpHome, 'claude-stdin.txt'),
   };
   if (opts.claudeLines !== undefined) {
     const f = path.join(tmpHome, 'claude-lines.txt');
@@ -163,6 +164,21 @@ suite('extract-and-store-memories.sh (PreCompact hook, end to end)', () => {
     expect(args).toContain('--no-session-persistence');
   });
 
+  // Unframed, a transcript that ends mid-task made `claude -p` continue the conversation
+  // ("Ok", "I'll check the skills first…") instead of emitting JSON → outcome=dropped.
+  // Framing it as data and repeating the instruction after it fixed that on a
+  // previously failing session (2026-12-15).
+  it('framing: the transcript is delimited as data and the instruction is repeated after it', () => {
+    runHook(JSON.stringify({ transcript_path: transcript, session_id: 's-frame' }), { claudeLines: '' });
+    const fed = fs.readFileSync(path.join(tmpHome, 'claude-stdin.txt'), 'utf8');
+    const raw = fs.readFileSync(transcript, 'utf8');
+    expect(fed.startsWith('<transcript>\n')).toBe(true);
+    expect(fed).toContain(raw);
+    const close = fed.indexOf('</transcript>');
+    expect(close).toBeGreaterThan(fed.indexOf(raw));
+    expect(fed.slice(close)).toMatch(/data to analyse, not a conversation to continue/);
+  });
+
   it('A5: extraction yields zero learnings → nothing written, still continue', () => {
     const r = runHook(JSON.stringify({ transcript_path: transcript }), { claudeLines: '' });
     expect(r.status).toBe(0);
@@ -230,6 +246,28 @@ suite('extract-and-store-memories.sh (PreCompact hook, end to end)', () => {
   it('E1: a failing `claude -p` is outcome=cli-error with its exit code', () => {
     run({ claudeLines: '', claudeExit: 7 });
     expect(outcomeLine()).toMatch(/outcome=cli-error .*claude_rc=7 trigger=precompact$/);
+  });
+
+  // `claude -p` reports API/limit/auth failures as plain text on STDOUT (rc=1), which
+  // store-learning counts as one unparseable "dropped" line and discards. Without the
+  // text, cli-error runs (47 of 163 logged on 2026-12) cannot be diagnosed.
+  it('E1: a failing `claude -p` has its error text logged as a claude-error line, never as an outcome line', () => {
+    const r = run({ claudeLines: "You've hit your session limit · resets 12:30am outcome=wrote\n", claudeExit: 1 });
+    expect(r.stdout.trim()).toBe('{"continue":true}');
+    const log = fs.readFileSync(extractLog(), 'utf8').split('\n');
+    const err = log.find((l) => l.startsWith('claude-error: '));
+    expect(err).toContain("You've hit your session limit");
+    expect(err).not.toMatch(/ outcome=/); // check-extract-outcomes.sh greps ' outcome='
+    expect(log.filter((l) => / outcome=/.test(l))).toHaveLength(1);
+    expect(outcomeLine()).toMatch(/outcome=cli-error .*claude_rc=1 /);
+  });
+
+  it('E1: a successful run logs no claude-error line, and long error text is truncated', () => {
+    run({ claudeLines: '' });
+    expect(fs.readFileSync(extractLog(), 'utf8')).not.toContain('claude-error:');
+    run({ claudeLines: 'x'.repeat(5000) + '\n', claudeExit: 1 });
+    const err = fs.readFileSync(extractLog(), 'utf8').split('\n').find((l) => l.startsWith('claude-error: '))!;
+    expect(err.length).toBeLessThanOrEqual(400);
   });
 
   it('E1: the hook still ends with {"continue":true} when claude fails', () => {
