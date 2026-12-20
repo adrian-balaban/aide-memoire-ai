@@ -58,7 +58,7 @@ describe('host context (resources + prompts)', () => {
     const { memIndex } = await import('../state.js');
     (memIndex as any)['knowledge/hookless'] = { key: 'knowledge/hookless', title: 'Hookless host', tags: ['a'], category: 'knowledge' };
     try {
-      expect(readIndexResource()).toContain('- knowledge/hookless: Hookless host [a] (knowledge)');
+      expect(readIndexResource()).toMatch(/^- knowledge\/hookless$/m);   // compact line format (default)
     } finally {
       delete (memIndex as any)['knowledge/hookless'];
     }

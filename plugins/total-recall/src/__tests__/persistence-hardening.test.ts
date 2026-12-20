@@ -23,7 +23,7 @@ import {
 } from '../persistence.js';
 import { rebuildInvertedIndex } from '../tfidf.js';
 import { memIndex, invertedIndex, errors } from '../state.js';
-import { INDEX_PATH, INVERTED_INDEX_PATH, INDEX_CACHE_PATH, PERSONAL_VAULT, ORG_VAULT } from '../paths.js';
+import { INDEX_PATH, INVERTED_INDEX_PATH, INDEX_CACHE_PATH, PERSONAL_VAULT, ORG_VAULT, CONFIG_PATH } from '../paths.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -305,16 +305,28 @@ describe('flushPending', () => {
 // ─── renderIndexCache line format ─────────────────────────────────────────────
 
 describe('renderIndexCache', () => {
-  it('renders a count line, then one line per memory with a 40-char title and at most 3 tags', () => {
+  it('full format (config indexLineFormat): a count line, then one line per memory in key order, 40-char title, at most 3 tags', () => {
     seed('k/long', { title: 'x'.repeat(50), tags: ['a', 'b', 'c', 'd'], category: 'decisions' });
     seed('k/three', { title: 'short', tags: ['a', 'b', 'c'] });
     seed('k/none', { title: 'bare', tags: [] });
-    expect(renderIndexCache().split('\n')).toEqual([
-      '3',
-      `- k/long: ${'x'.repeat(40)} [a, b, c, ...] (decisions)`,
-      '- k/three: short [a, b, c] (knowledge)',
-      '- k/none: bare [] (knowledge)',
-    ]);
+    fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify({ indexLineFormat: 'full' }));
+    try {
+      expect(renderIndexCache().split('\n')).toEqual([
+        '3',
+        `- k/long: ${'x'.repeat(40)} [a, b, c, ...] (decisions)`,
+        '- k/none: bare [] (knowledge)',
+        '- k/three: short [a, b, c] (knowledge)',
+      ]);
+    } finally {
+      fs.rmSync(CONFIG_PATH, { force: true });
+    }
+  });
+
+  it('default (compact) format: keys only, in key order', () => {
+    seed('k/b', { title: 'B', tags: ['a'] });
+    seed('k/a', { title: 'A', tags: [] });
+    expect(renderIndexCache().split('\n')).toEqual(['2', '- k/a', '- k/b']);
   });
 
   it('renders just "0" for an empty index', () => {

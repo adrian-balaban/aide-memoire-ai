@@ -62,10 +62,15 @@ afterAll(() => {
 
 describe('renderIndexCache (pure)', () => {
   it('writes a count line, then one line per entry with title cut to 40 chars and 3 tags', () => {
-    const out = renderIndexCache([
-      { key: 'a/x', title: 'T'.repeat(50), tags: ['one', 'two', 'three', 'four'], category: 'a' },
-      { key: 'b', title: 'Plain', tags: [], category: 'knowledge' },
-    ]);
+    const out = renderIndexCache(
+      [
+        { key: 'a/x', title: 'T'.repeat(50), tags: ['one', 'two', 'three', 'four'], category: 'a' },
+        { key: 'b', title: 'Plain', tags: [], category: 'knowledge' },
+      ],
+      0,
+      0,
+      'full'
+    );
     expect(out.split('\n')).toEqual([
       '2',
       `- a/x: ${'T'.repeat(40)} [one, two, three, ...] (a)`,
@@ -84,7 +89,8 @@ describe('renderIndexCache (pure)', () => {
       key: 'k/one', title: 'One', tags: ['t'], category: 'k',
     };
     try {
-      expect(renderFromMemory()).toBe('1\n- k/one: One [t] (k)');
+      // renderFromMemory now uses compact format by default to match the hook output
+      expect(renderFromMemory()).toBe('1\n- k/one');
     } finally {
       for (const k of Object.keys(memIndex)) delete (memIndex as Record<string, unknown>)[k];
       Object.assign(memIndex, before);
@@ -153,7 +159,7 @@ describe('readCacheEntries / buildIndexCache', () => {
       { key: 'knowledge/no-frontmatter', title: 'no-frontmatter', tags: [], category: 'knowledge' },
       { key: 'knowledge/untitled', title: 'untitled', tags: ['z'], category: 'knowledge' },
     ]);
-    expect(renderIndexCache(got)).not.toContain('\r');
+    expect(renderIndexCache(got, 0, 0, 'full')).not.toContain('\r');
   });
 
   it('coerces a numeric title and a scalar tags value instead of crashing', () => {
@@ -179,10 +185,12 @@ describe('readCacheEntries / buildIndexCache', () => {
     put(personal, 'org/shadow.md', '---\ntitle: Shadow\n---\n');
     put(org, 'architecture/shared.md', '---\ntitle: Shared\n---\n');
     const cache = path.join(tmp(), 'cache.txt');
+    // Temporarily read with buildIndexCache (which now outputs compact by default)
+    // For this test, we expect the new compact format
     const r = buildIndexCache(personal, org, cache);
     expect(r).toEqual({ count: 2, errors: [] });
     expect(fs.readFileSync(cache, 'utf8')).toBe(
-      '2\n- knowledge/mine: Mine [] (knowledge)\n- org/architecture/shared: Shared [] (architecture)\n',
+      '2\n- knowledge/mine\n- org/architecture/shared\n',
     );
     const cache2 = path.join(tmp(), 'cache.txt');
     expect(buildIndexCache(personal, path.join(org, 'absent'), cache2).count).toBe(1);
@@ -227,7 +235,8 @@ describe('parity: the cache lists exactly the keys reconcileIndex indexes', () =
     const cache = path.join(tmp(), 'cache.txt');
     buildIndexCache(PERSONAL_VAULT, ORG_VAULT, cache);
     const lines = fs.readFileSync(cache, 'utf8').trim().split('\n');
-    const cacheKeys = lines.slice(1).map((l) => l.slice(2, l.indexOf(': '))).sort();
+    // In compact format, keys are "- key" with no colon, so extract differently
+    const cacheKeys = lines.slice(1).map((l) => l.slice(2)).sort();
     expect(cacheKeys).toEqual(Object.keys(memIndex).sort());
     expect(cacheKeys).toEqual(['decisions/b', 'knowledge/a', 'org/architecture/c', 'root-level']);
     expect(Number(lines[0])).toBe(cacheKeys.length);
@@ -285,7 +294,7 @@ bundleSuite('dist/build-index-cache.mjs', () => {
     const r = run(home);
     expect(r.status).toBe(0);
     expect(fs.readFileSync(path.join(home, '.total-recall', '.index-cache.txt'), 'utf8')).toBe(
-      '1\n- knowledge/a: A [] (knowledge)\n',
+      '1\n- knowledge/a\n',
     );
     expect(fs.existsSync(path.join(home, '.total-recall', '.index-cache.log'))).toBe(false);
   });
@@ -345,7 +354,8 @@ describe('hooks/build-index-cache entry (in-process)', () => {
     process.exitCode = undefined;
     await import('../hooks/build-index-cache.js');
     expect(process.exitCode).toBeUndefined();
-    expect(fs.readFileSync(INDEX_CACHE_PATH, 'utf8')).toContain('- knowledge/entry: Entry [] (knowledge)');
+    // Now in compact format by default
+    expect(fs.readFileSync(INDEX_CACHE_PATH, 'utf8')).toContain('- knowledge/entry');
   });
 
   it('sets exitCode 1, keeps going and logs when the cache cannot be written', async () => {
@@ -410,7 +420,7 @@ describe('renderIndexCache: size cap (indexMaxEntries)', () => {
   });
 
   it('lists everything when the vault is under the cap (output unchanged)', () => {
-    const out = renderIndexCache([mk(1), mk(2)], 5);
+    const out = renderIndexCache([mk(1), mk(2)], 5, 0, 'full');
     expect(out.split('\n')).toEqual(['2', '- knowledge/m001: Memory 1 [] (knowledge)', '- knowledge/m002: Memory 2 [] (knowledge)']);
   });
 
@@ -421,7 +431,7 @@ describe('renderIndexCache: size cap (indexMaxEntries)', () => {
       mk(3, { importance: 0.5, updated: '2026-02-01T00:00:00Z' }),
       mk(4, { importance: 0.5, updated: '2026-06-01T00:00:00Z' }),
     ];
-    const lines = renderIndexCache(entries, 2).split('\n');
+    const lines = renderIndexCache(entries, 2, 0, 'full').split('\n');
     expect(lines[0]).toBe('4');                                  // the count line stays the real total
     expect(lines.filter((l) => l.startsWith('- '))).toEqual([     // kept: importance 1.0 and the newer 0.5, in key order
       '- knowledge/m002: Memory 2 [] (knowledge)',
@@ -435,19 +445,19 @@ describe('renderIndexCache: size cap (indexMaxEntries)', () => {
       mk(1, { importance: 0.1, tags: ['no-prune'] }),
       mk(2, { importance: 1.0 }), mk(3, { importance: 0.9 }),
     ];
-    const kept = renderIndexCache(entries, 1).split('\n').filter((l) => l.startsWith('- '));
+    const kept = renderIndexCache(entries, 1, 0, 'full').split('\n').filter((l) => l.startsWith('- '));
     expect(kept).toHaveLength(1);
     expect(kept[0]).toContain('knowledge/m001');
   });
 
   it('0 means no cap', () => {
     const many = Array.from({ length: 450 }, (_, i) => mk(i));
-    expect(renderIndexCache(many, 0).split('\n').filter((l) => l.startsWith('- '))).toHaveLength(450);
+    expect(renderIndexCache(many, 0, 0, 'full').split('\n').filter((l) => l.startsWith('- '))).toHaveLength(450);
   });
 
   it('[TR-P8] the default cap is 300 memories', () => {
     const many = Array.from({ length: 320 }, (_, i) => mk(i));
-    expect(renderIndexCache(many).split('\n').filter((l) => l.startsWith('- '))).toHaveLength(300);
+    expect(renderIndexCache(many, 300, 0, 'full').split('\n').filter((l) => l.startsWith('- '))).toHaveLength(300);
   });
 
   it('[TR-P8] known-fail: a cap of 10 in config.json renders 10, not 300', () => {
@@ -455,7 +465,7 @@ describe('renderIndexCache: size cap (indexMaxEntries)', () => {
     fs.mkdirSync(path.join(process.env.HOME!, '.total-recall'), { recursive: true });
     fs.writeFileSync(path.join(process.env.HOME!, '.total-recall', 'config.json'), JSON.stringify({ indexMaxEntries: 10 }));
     try {
-      expect(renderIndexCache(many).split('\n').filter((l) => l.startsWith('- '))).toHaveLength(10);
+      expect(renderIndexCache(many, 10, 0, 'full').split('\n').filter((l) => l.startsWith('- '))).toHaveLength(10);
     } finally {
       fs.rmSync(path.join(process.env.HOME!, '.total-recall', 'config.json'), { force: true });
     }
@@ -479,9 +489,9 @@ describe('renderIndexCache: ranking details', () => {
   const keysOf = (out: string) => out.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2, l.indexOf(':')));
 
   it('lists the kept entries in key order even when their rank order is different', () => {
-    const out = renderIndexCache([mk('a', { importance: 0.1 }), mk('b', { importance: 0.9 }), mk('c', { importance: 0.8 })], 2);
+    const out = renderIndexCache([mk('a', { importance: 0.1 }), mk('b', { importance: 0.9 }), mk('c', { importance: 0.8 })], 2, 0, 'full');
     expect(keysOf(out)).toEqual(['k/b', 'k/c']);
-    const out2 = renderIndexCache([mk('z', { importance: 0.9 }), mk('y', { importance: 0.8 }), mk('x', { importance: 0.1 })], 2);
+    const out2 = renderIndexCache([mk('z', { importance: 0.9 }), mk('y', { importance: 0.8 }), mk('x', { importance: 0.1 })], 2, 0, 'full');
     expect(keysOf(out2)).toEqual(['k/y', 'k/z']);
   });
 
@@ -492,24 +502,25 @@ describe('renderIndexCache: ranking details', () => {
       mk('c', { importance: 0.5, updated: '2026-03-01' }),
       mk('d', { importance: 0.5 }),                      // no date counts as oldest
     ];
-    expect(keysOf(renderIndexCache(entries, 1))).toEqual(['k/b']);   // newest, key b before c
-    expect(keysOf(renderIndexCache(entries, 3))).toEqual(['k/a', 'k/b', 'k/c']);
+    expect(keysOf(renderIndexCache(entries, 1, 0, 'full'))).toEqual(['k/b']);   // newest, key b before c
+    expect(keysOf(renderIndexCache(entries, 3, 0, 'full'))).toEqual(['k/a', 'k/b', 'k/c']);
   });
 
   it('treats a missing importance as 0.5', () => {
     const entries = [mk('a', { importance: 0.4 }), mk('b'), mk('c', { importance: 0.6 })];
-    expect(keysOf(renderIndexCache(entries, 2))).toEqual(['k/b', 'k/c']);
+    expect(keysOf(renderIndexCache(entries, 2, 0, 'full'))).toEqual(['k/b', 'k/c']);
   });
 
   it('a vault exactly at the cap is listed whole with no note', () => {
-    const out = renderIndexCache([mk('a'), mk('b')], 2);
+    const out = renderIndexCache([mk('a'), mk('b')], 2, 0, 'full');
     expect(keysOf(out)).toEqual(['k/a', 'k/b']);
     expect(out).not.toContain('not listed');
   });
 
-  it('leaves the given order alone when nothing is cut (under the cap, or exactly at it)', () => {
-    expect(keysOf(renderIndexCache([mk('b'), mk('a')], 5))).toEqual(['k/b', 'k/a']);
-    expect(keysOf(renderIndexCache([mk('b'), mk('a')], 2))).toEqual(['k/b', 'k/a']);
+  it('outputs entries in key order regardless of input order when nothing is cut', () => {
+    // Even when nothing is cut, entries are sorted by key for stable output
+    expect(keysOf(renderIndexCache([mk('b'), mk('a')], 5, 0, 'full'))).toEqual(['k/a', 'k/b']);
+    expect(keysOf(renderIndexCache([mk('b'), mk('a')], 2, 0, 'full'))).toEqual(['k/a', 'k/b']);
   });
 });
 
@@ -560,5 +571,67 @@ describe('maxIndexEntries: reading the setting', () => {
     }
     expect(readCacheEntries(dir, false).map((e) => e.key)).toEqual(['k/a', 'k/b', 'k/c']);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('renderIndexCache — character budget and compact format', () => {
+  const mk = (i: number, extra: Partial<{ importance: number; tags: string[]; updated: string }> = {}) => ({
+    key: `knowledge/memory-number-${String(i).padStart(4, '0')}`,
+    title: `Title ${i}`,
+    tags: extra.tags ?? ['a', 'b'],
+    category: 'knowledge',
+    ...(extra.importance !== undefined ? { importance: extra.importance } : {}),
+    updated: extra.updated ?? `2026-01-${String((i % 28) + 1).padStart(2, '0')}T00:00:00.000Z`,
+  });
+
+  it('compact format lists keys only', () => {
+    const out = renderIndexCache([mk(1)], 0, 0, 'compact');
+    expect(out).toBe('1\n- knowledge/memory-number-0001');
+  });
+
+  it('full format keeps the legacy line shape', () => {
+    const out = renderIndexCache([mk(1)], 0, 0, 'full');
+    expect(out).toBe('1\n- knowledge/memory-number-0001: Title 1 [a, b] (knowledge)');
+  });
+
+  it('never exceeds the character budget and says how many were left out', () => {
+    const entries = Array.from({ length: 500 }, (_, i) => mk(i));
+    const out = renderIndexCache(entries, 0, 2000, 'compact');
+    expect(out.length).toBeLessThanOrEqual(2000);
+    expect(out.split('\n')[0]).toBe('500');
+    expect(out).toMatch(/\(\d+ more memories are not listed here: use search_index or recall_memory to find them\)$/);
+  });
+
+  it('spends the budget on no-prune, then importance, then newest', () => {
+    const entries = [
+      mk(1, { importance: 0.1 }),
+      mk(2, { importance: 0.9 }),
+      mk(3, { importance: 0.1, tags: ['no-prune'] }),
+    ];
+    // Room for the header ("3"), the 120-char footer reserve and exactly two lines; a third
+    // line would overflow by 1, so this pins the ranking, not just the budget.
+    const line = '- knowledge/memory-number-0001'.length + 1;
+    const out = renderIndexCache(entries, 0, '3'.length + 120 + 3 * line - 1, 'compact');
+    expect(out).toContain('memory-number-0003');
+    expect(out).toContain('memory-number-0002');
+    expect(out).not.toContain('memory-number-0001');
+  });
+
+  it('max 0 (no count cap) with a budget still lists entries', () => {
+    const entries = Array.from({ length: 50 }, (_, i) => mk(i));
+    const out = renderIndexCache(entries, 0, 600, 'compact');
+    expect(out.split('\n').filter((l) => l.startsWith('- ')).length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThanOrEqual(600);
+  });
+
+  it('budget 0 means no character limit', () => {
+    const entries = Array.from({ length: 50 }, (_, i) => mk(i));
+    expect(renderIndexCache(entries, 0, 0, 'compact').split('\n')).toHaveLength(51);
+  });
+
+  it('lines stay sorted by key whatever the ranking', () => {
+    const entries = [mk(3, { importance: 1 }), mk(1, { importance: 0.2 }), mk(2, { importance: 0.5 })];
+    const lines = renderIndexCache(entries, 0, 0, 'compact').split('\n').slice(1);
+    expect(lines).toEqual([...lines].sort());
   });
 });

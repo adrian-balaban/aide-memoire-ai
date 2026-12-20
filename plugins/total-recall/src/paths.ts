@@ -29,6 +29,10 @@ export interface TotalRecallConfig {
   // Cap on the memories listed in the injected index (default 300, 0 = no cap). The rest stay
   // reachable through search_index / recall_memory.
   indexMaxEntries?: number;
+  // Max characters of the rendered index; 0 = unlimited (default 7000)
+  indexCharBudget?: number;
+  // compact = "- key" (default); full = "- key: title [tags] (category)"
+  indexLineFormat?: 'compact' | 'full';
   // Spec-driven features; parsed by spec/config.ts (parseSpecConfig).
   specDriven?: unknown;
 }
