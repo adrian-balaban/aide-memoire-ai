@@ -294,7 +294,7 @@ bundleSuite('dist/build-index-cache.mjs', () => {
     const r = run(home);
     expect(r.status).toBe(0);
     expect(fs.readFileSync(path.join(home, '.total-recall', '.index-cache.txt'), 'utf8')).toBe(
-      '1\n- knowledge/a: A [] (knowledge)\n',
+      '1\n- knowledge/a\n',
     );
     expect(fs.existsSync(path.join(home, '.total-recall', '.index-cache.log'))).toBe(false);
   });

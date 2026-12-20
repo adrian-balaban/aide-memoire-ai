@@ -236,9 +236,9 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
     });
     expect(r.status).toBe(0);
     const cache = fs.readFileSync(path.join(tmpHome, '.total-recall', '.index-cache.txt'), 'utf8');
-    expect(cache).toContain('knowledge/real:');
-    expect(cache).not.toContain('knowledge/linked:');
-    expect(cache).not.toContain('knowledge/dangling:');
+    expect(cache).toContain('knowledge/real\n');
+    expect(cache).not.toContain('knowledge/linked');
+    expect(cache).not.toContain('knowledge/dangling');
   });
 
   // Pass 6 fix: build-memory-index.sh must source _resolve-node.sh so a stripped
@@ -277,6 +277,9 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
       '',
     ].join('\r\n');
     fs.writeFileSync(path.join(knowledge, 'crlf-block.md'), crlf);
+    // The tag-join check needs the full line shape; compact lines carry no tags.
+    fs.mkdirSync(path.join(home, '.total-recall'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.total-recall', 'config.json'), JSON.stringify({ indexLineFormat: 'full' }));
 
     try {
       const r = spawnSync('bash', [BUILD_SCRIPT], {
@@ -322,7 +325,7 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
       expect(r.status).toBe(0);
       const cache = fs.readFileSync(path.join(home, '.total-recall', '.index-cache.txt'), 'utf8');
       // The legitimate memory is indexed…
-      expect(cache).toContain('knowledge/mixed:');
+      expect(cache).toContain('knowledge/mixed\n');
       // …and the mixed-case excluded dir is pruned in both casings.
       expect(cache).not.toContain('Projects/secret');
       expect(cache).not.toContain('projects/secret');
@@ -402,8 +405,8 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
       });
       expect(r.status).toBe(0);
       const cache = fs.readFileSync(path.join(home, '.total-recall', '.index-cache.txt'), 'utf8');
-      expect(cache).toContain('knowledge/ok:');
-      expect(cache).not.toContain('org/secret:');
+      expect(cache).toContain('knowledge/ok\n');
+      expect(cache).not.toContain('org/secret');
       expect(cache).not.toContain('Secret');
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
