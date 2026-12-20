@@ -292,4 +292,13 @@ cd ~/.claude/plugins/cache/my-claude-plugins/total-recall/<VERSION>
 npm rebuild better-sqlite3
 ```
 
+If the version dir has **no `node_modules` at all** (the optional deps were never installed there), there is nothing to rebuild, and the self-heal can't help. When `~/.total-recall/models` exists (vector search was used on this machine), `get_stats` then sets `vector.hint` and records one entry in `recentErrors` with the command. Install the deps in that version dir and restart Claude Code:
+
+```bash
+cd ~/.claude/plugins/cache/my-claude-plugins/total-recall/<VERSION>
+npm install --no-save --omit=dev @huggingface/transformers better-sqlite3 sqlite-vec
+```
+
+The model cache is shared, so the model is not downloaded again.
+
 (With deps properly installed, `get_stats` reports `vector.enabled: true` from a fresh session — vector search defaults to on.)

@@ -3,13 +3,14 @@
 import { readEvents, aggregate, telemetryEnabled } from '../telemetry.js';
 import { computeRetentionStrength, daysSince } from '../ebbinghaus.js';
 import { toCutoff, inDateWindow } from '../dates.js';
-import { memIndex, errors, perfSamples } from '../state.js';
+import { readdirSync } from 'node:fs';
+import { memIndex, errors, perfSamples, recordError } from '../state.js';
 import { bumpAccess } from '../persistence.js';
 import { contentCache } from '../lru-cache.js';
 import { isVectorAvailable, depsInstalled } from '../embeddings.js';
 import { getVecMeta } from '../vectorStore.js';
 import { readMemoryContent, readCachedOrFresh, isReservedKey } from '../vault-scan.js';
-import { NO_PRUNE_TAG, VECTORS_DB, embeddingModel, redactPaths, largeMemoryTokens } from '../paths.js';
+import { NO_PRUNE_TAG, VECTORS_DB, MODELS_DIR, embeddingModel, redactPaths, largeMemoryTokens } from '../paths.js';
 import type { MemoryMetadata } from '../types.js';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -130,6 +131,53 @@ function usageFor(period: Period): any {
   return { period, ...aggregate(events.filter((e) => e.tool !== '_cache')), cache };
 }
 
+// `claude plugin update` makes a fresh version dir and never installs the
+// optional vector deps there (install.sh is not re-run), so a machine that had
+// vector search silently drops to TF-IDF. The npm-rebuild self-heal cannot help:
+// there is no node_modules/better-sqlite3 to rebuild. The model cache in
+// ~/.total-recall/models is the signal that this machine chose vector search
+// (a --no-vector install never creates it), so only then is "deps absent" a
+// problem worth reporting. Recorded once per process.
+let missingDepsRecorded = false;
+const VECTOR_DEPS_INSTALL =
+  "npm install --no-save --omit=dev @huggingface/transformers better-sqlite3 sqlite-vec";
+
+export function missingDepsHint(): string | null {
+  let used = false;
+  try { used = readdirSync(MODELS_DIR).length > 0; } catch { used = false; }
+  if (!used) return null;
+  const hint =
+    `vector search was used on this machine (model cache in ~/.total-recall/models) but its ` +
+    `optional dependencies are not installed in this plugin version's dir, as after ` +
+    `'claude plugin update'. Run '${VECTOR_DEPS_INSTALL}' in the plugin dir ` +
+    `(or './install.sh --complete'), then restart. TF-IDF search still works.`;
+  if (!missingDepsRecorded) {
+    missingDepsRecorded = true;
+    recordError(`vectorStore: ${hint}`);
+  }
+  return hint;
+}
+
+export function __testsResetMissingDepsHint(): void {
+  missingDepsRecorded = false;
+}
+
+async function vectorReport(): Promise<any> {
+  const depsPresent = await depsInstalled();
+  const enabled = isVectorAvailable() || depsPresent;
+  let stored: { model: string; dim: number | null } | null = null;
+  try { stored = await getVecMeta(VECTORS_DB); } catch { stored = null; }
+  const hint = depsPresent ? null : missingDepsHint();
+  return {
+    enabled,
+    depsPresent,
+    model: embeddingModel(),
+    storedModel: stored?.model ?? null,
+    dim: stored?.dim ?? null,
+    ...(hint ? { hint } : {}),
+  };
+}
+
 export async function getStats(args: any = {}): Promise<any> {
   const period: Period = args?.period in PERIOD_DAYS ? args.period : '7d';
   const byCategory: Record<string, number> = {};
@@ -160,11 +208,7 @@ export async function getStats(args: any = {}): Promise<any> {
   // with deps installed reports `enabled: true` (vector search defaults to on),
   // while a truly broken env (missing better-sqlite3 binding — the post-
   // `claude plugin update` source-only footgun) honestly reports `false`.
-  const depsPresent = await depsInstalled();
-  const enabled = isVectorAvailable() || depsPresent;
-  const configuredModel = embeddingModel();
-  let stored: { model: string; dim: number | null } | null = null;
-  try { stored = await getVecMeta(VECTORS_DB); } catch { stored = null; }
+  const vector = await vectorReport();
   return {
     total: Object.keys(memIndex).length,
     byCategory,
@@ -185,15 +229,9 @@ export async function getStats(args: any = {}): Promise<any> {
     // (and any stderr log) keeps the full path; only this MCP-exposed view is
     // redacted via redactPaths (paths.ts).
     recentErrors: errors.slice(-10).map(e => ({ time: e.time, msg: redactPaths(e.msg) })),
-    vector: {
-      enabled,
-      depsPresent,
-      model: configuredModel,
-      storedModel: stored?.model ?? null,
-      dim: stored?.dim ?? null,
-    },
+    vector,
     // Back-compat alias: callers/tests that read the old boolean still get it.
-    vectorSearchEnabled: enabled,
+    vectorSearchEnabled: vector.enabled,
   };
 }
 
