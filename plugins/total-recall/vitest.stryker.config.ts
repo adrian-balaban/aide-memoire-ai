@@ -68,6 +68,7 @@ export default defineConfig({
       'src/__tests__/registry-observer.test.ts',
       'src/__tests__/telemetry.test.ts',
       'src/__tests__/telemetry-stats.test.ts',
+      'src/__tests__/phase-c.test.ts',
       'src/__tests__/org-sync.test.ts',
       'src/__tests__/atomic-write-src.test.ts',
       'src/__tests__/paths-values.test.ts',
