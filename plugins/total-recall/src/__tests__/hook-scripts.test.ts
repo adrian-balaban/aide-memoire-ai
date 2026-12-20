@@ -152,7 +152,7 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
   }
 
   it('load-memory-index.sh: additionalContext stays under 9,500 chars and the org block stays closed', () => {
-    const personal = Array.from({ length: 100 }, (_, i) => `- knowledge/k-${i}`);
+    const personal = Array.from({ length: 1500 }, (_, i) => `- knowledge/k-${i}`);
     const org = Array.from({ length: 500 }, (_, i) => `- org/knowledge/o-${i}`);
     const ctx = runLoadWithCache(["600", ...personal, ...org].join('\n'));
     expect(ctx.length).toBeLessThanOrEqual(9500);
@@ -161,6 +161,8 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
     expect(open).toBeGreaterThan(-1);
     expect(ctx.indexOf('</org-memory-data>')).toBeGreaterThan(open);
     expect(ctx.slice(open)).not.toMatch(/index truncated/);
+    // Org entries are read first: the first org line survives although personal lines come before it.
+    expect(ctx).toContain('- org/knowledge/o-0');
   });
 
   it('load-memory-index.sh: the instructions no longer claim the whole vault is in context', () => {

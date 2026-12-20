@@ -97,9 +97,17 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
   const room = Math.max(0, Number(process.env.INDEX_ROOM));
   const note = "(index truncated to fit the session-start limit: use search_index or recall_memory for the rest)";
   if (s.length <= room) { process.stdout.write(s); return; }
-  const out = [];
+  // Org lines are read first: they are kept before any personal line, then personal lines
+  // fill what is left. The original order is preserved in the output.
+  const lines = s.split("\n");
+  const keep = new Set();
   let used = note.length + 1;
-  for (const l of s.split("\n")) { if (used + l.length + 1 > room) break; out.push(l); used += l.length + 1; }
+  const take = (wantOrg) => lines.forEach((l, i) => {
+    if (i === 0 || l.startsWith("- org/") !== wantOrg || used + l.length + 1 > room) return;
+    keep.add(i); used += l.length + 1;
+  });
+  take(true); take(false);
+  const out = lines.filter((_, i) => i === 0 || keep.has(i));
   // The note is a personal (non "- org/") line, so framing keeps it outside the org block.
   process.stdout.write([...out, note].join("\n"));
 })') || INDEX_CONTENT=""
