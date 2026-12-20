@@ -149,7 +149,8 @@ export function missingDepsHint(): string | null {
   const hint =
     `vector search was used on this machine (model cache in ~/.total-recall/models) but its ` +
     `optional dependencies are not installed in this plugin version's dir, as after ` +
-    `'claude plugin update'. Run '${VECTOR_DEPS_INSTALL}' in the plugin dir ` +
+    `'claude plugin update'. The server installs them on start unless config.json sets ` +
+    `autoInstallVectorDeps: false; if this persists, run '${VECTOR_DEPS_INSTALL}' in the plugin dir ` +
     `(or './install.sh --complete'), then restart. TF-IDF search still works.`;
   if (!missingDepsRecorded) {
     missingDepsRecorded = true;

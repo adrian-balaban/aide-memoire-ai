@@ -46,7 +46,7 @@ Run this after every release, not just hardening ones.
 
 - [ ] `get_stats` reports `vector.enabled: true` (or check `depsPresent`)
 - [ ] Store a memory, wait a few seconds, confirm no error in `get_stats.recentErrors` about embedding/sqlite-vec
-- [ ] Fresh plugin-cache version dir: confirm the `better-sqlite3` self-heal. If it fails, `recentErrors` should say the binding is still missing and name `npm rebuild better-sqlite3`; do not trust npm's exit code alone. If the version dir has no `node_modules` at all, `get_stats.vector.hint` names the `npm install` command (only when `~/.total-recall/models` exists); run it there and restart.
+- [ ] Fresh plugin-cache version dir: confirm the `better-sqlite3` self-heal. If it fails, `recentErrors` should say the binding is still missing and name `npm rebuild better-sqlite3`; do not trust npm's exit code alone. Fresh version dir with no `node_modules`: within a few minutes of the first start the server installs the vector deps itself (`autoInstallVectorDeps`, default on) and `get_stats.vector.enabled` turns true without a restart; if it fails, `recentErrors` names the cause and `vector.hint` the manual command.
 - [ ] **Cross-language semantic search.** Store an English-only throwaway, then call `rerank_memories` with a Romanian query for the same idea plus 2–3 unrelated keys; repeat reversed. The correct match's cosine score should be clearly separated (for example, 0.5+ versus <0.25). Delete the throwaway. Skip only if `get_stats.vector.model` shows the English-only `Xenova/all-MiniLM-L6-v2`.
   - Do not use `recall_memory` for this check: RRF can outrank a zero-overlap vector hit with entries that match both lexical and vector lists. `rerank_memories` isolates the embeddings.
 

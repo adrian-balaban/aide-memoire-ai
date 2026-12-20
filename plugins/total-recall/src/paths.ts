@@ -37,6 +37,9 @@ export interface TotalRecallConfig {
   largeMemoryTokens?: number;
   // false disables persisted tool-call telemetry in ~/.total-recall/telemetry (default true)
   telemetry?: boolean;
+  // false stops the server from installing missing vector deps on boot (default true;
+  // install.sh --no-vector writes false)
+  autoInstallVectorDeps?: boolean;
   // Spec-driven features; parsed by spec/config.ts (parseSpecConfig).
   specDriven?: unknown;
 }

@@ -369,13 +369,17 @@ ORG_DIR="$VAULT_HOME/org"
 mkdir -p "$VAULT_HOME"
 NODE_BIN=$(command -v node || echo "")
 if [ -n "$NODE_BIN" ]; then
-  "$NODE_BIN" - "$CONFIG_FILE" <<'NODE'
+  "$NODE_BIN" - "$CONFIG_FILE" "$VECTOR" <<'NODE'
 const fs = require('fs');
-const [, , cfgPath] = process.argv;
+const [, , cfgPath, vector] = process.argv;
 let c = {};
 try { c = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); } catch (_) {}
 let modified = false;
 if (c.enableMultilingualSearch === undefined) { c.enableMultilingualSearch = true; modified = true; }
+// The server installs missing vector deps on boot unless this is false (after
+// `claude plugin update` the new version dir has none). Record the profile choice.
+const autoInstall = vector !== 'no';
+if (c.autoInstallVectorDeps !== autoInstall) { c.autoInstallVectorDeps = autoInstall; modified = true; }
 if (modified) {
   const tmp = cfgPath + '.tmp.' + Math.random().toString(36).slice(2);
   fs.writeFileSync(tmp, JSON.stringify(c, null, 2) + '\n');
