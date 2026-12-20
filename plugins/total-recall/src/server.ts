@@ -9,6 +9,8 @@ import { parseSpecConfig } from './spec/config.js';
 import { loadIndexes, scheduleSave, recalcIdfNow, markIndexFresh } from './persistence.js';
 import { reconcileIndex } from './vault-scan.js';
 import { startAutoReconcile } from './auto-reconcile.js';
+import { autoInstallVectorDeps } from './vectorStore.js';
+import { depsInstalled } from './embeddings.js';
 // Phase 6.1-6.3: each tools/*.ts module owns its Zod schema + handler + a
 // `register(server)` that wires them onto the McpServer via registerTool.
 // server.ts no longer holds a monolithic hand-written schema block (6.3) nor a
@@ -135,4 +137,13 @@ export async function main() {
   // org vault changes (e.g. after a git pull); the server picks it up without
   // requiring a restart.
   startAutoReconcile();
+  // After `claude plugin update` the version dir has no optional vector deps:
+  // install them in the background (no prompt; opt out with
+  // autoInstallVectorDeps: false), then backfill the vectors via reconcile.
+  // Promise.resolve().then: a synchronous throw lands in .catch instead of
+  // rejecting main() (whose catch exits the process).
+  void Promise.resolve()
+    .then(() => autoInstallVectorDeps(loadConfig().autoInstallVectorDeps !== false, depsInstalled))
+    .then((installed) => { if (installed) reconcileIndex(); })
+    .catch((e) => recordError(`autoInstallVectorDeps: ${e?.message ?? e}`));
 }

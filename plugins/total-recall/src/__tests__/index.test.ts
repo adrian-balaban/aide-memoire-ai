@@ -148,6 +148,7 @@ vi.mock('../vectorStore.js', () => ({
   searchVector: vi.fn().mockResolvedValue([]),
   deleteVector: vi.fn().mockResolvedValue(undefined),
   listVectorKeys: vi.fn().mockResolvedValue(null),
+  autoInstallVectorDeps: vi.fn().mockResolvedValue(false),
 }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1518,6 +1519,41 @@ describe('get_stats', () => {
     expect(stats.vector.depsPresent).toBe(false);
     expect(stats.vector.enabled).toBe(false);
     expect(stats.vectorSearchEnabled).toBe(false);
+    expect(stats.vector.hint).toBeUndefined();
+  });
+
+  // After `claude plugin update` the new version dir has no node_modules at all,
+  // so vector search silently dropped to TF-IDF on a machine that used it. The
+  // model cache marks such a machine: then get_stats must say how to fix it.
+  it('hints and records an error when deps are absent but the model cache exists', async () => {
+    const { __testsResetMissingDepsHint } = await import('../tools/query.js');
+    __testsResetMissingDepsHint();
+    vi.mocked(depsInstalled).mockResolvedValue(false);
+    vi.mocked(isVectorAvailable).mockReturnValue(false);
+    const models = path.join(VAULT, 'models');
+    fs.mkdirSync(path.join(models, 'Xenova'), { recursive: true });
+    try {
+      const stats = result(await callTool('get_stats'));
+      expect(stats.vector.hint).toMatch(/npm install --no-save --omit=dev @huggingface\/transformers better-sqlite3 sqlite-vec/);
+      const hits = stats.recentErrors.filter((e: any) => /optional dependencies are not installed/.test(e.msg));
+      expect(hits).toHaveLength(1);
+      const again = result(await callTool('get_stats'));
+      expect(again.recentErrors.filter((e: any) => /optional dependencies are not installed/.test(e.msg))).toHaveLength(1);
+    } finally {
+      fs.rmSync(models, { recursive: true, force: true });
+    }
+  });
+
+  it('omits the hint when deps are present even with a model cache', async () => {
+    vi.mocked(depsInstalled).mockResolvedValue(true);
+    const models = path.join(VAULT, 'models');
+    fs.mkdirSync(path.join(models, 'Xenova'), { recursive: true });
+    try {
+      const stats = result(await callTool('get_stats'));
+      expect(stats.vector.hint).toBeUndefined();
+    } finally {
+      fs.rmSync(models, { recursive: true, force: true });
+    }
   });
 });
 

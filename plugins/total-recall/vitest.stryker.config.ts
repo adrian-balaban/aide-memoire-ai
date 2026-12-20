@@ -34,6 +34,7 @@ export default defineConfig({
       'src/__tests__/vectorStore-reupsert.test.ts',
       'src/__tests__/vectorStore-getVectors.test.ts',
       'src/__tests__/vectorStore-selfheal.test.ts',
+      'src/__tests__/vectorStore-autoinstall.test.ts',
       'src/__tests__/vectorStore-meta.test.ts',
       'src/__tests__/vectorStore-rebuild.test.ts',
       'src/__tests__/dates.test.ts',

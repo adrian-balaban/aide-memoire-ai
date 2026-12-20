@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "total-recall",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Your AI assistant forgets everything at the end of each session — total-recall fixes that. Memories are plain Markdown files on your disk (grep them, version them with git, open them in Obsidian), with local semantic search, automatic capture and an optional shared team vault. MCP server + hooks for Claude Code and Gemini. An agent-maintained knowledge base (Thoughtworks Technology Radar), built with progressive context disclosure, mutation testing, threat modeling, structured LLM output and plugin-marketplace distribution.",
   "author": {
     "name": "Adrian Balaban"

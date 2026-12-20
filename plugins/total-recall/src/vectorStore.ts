@@ -83,13 +83,46 @@ function resolveNpmCli(): string | null {
 async function rebuildNativeBindings(): Promise<RebuildResult> {
   const root = pluginRootForRebuild();
   if (!root) return { attempted: false, ok: false }; // nothing to rebuild
+  return runNpm(root, ['rebuild', 'better-sqlite3'], REBUILD_TIMEOUT_MS);
+}
+
+// ─── Auto-install of the optional vector deps ────────────────────────────────
+//
+// `claude plugin update` creates a fresh version dir with NO node_modules: the
+// optional deps (@huggingface/transformers, better-sqlite3, sqlite-vec) are never
+// installed there, install.sh is not re-run, and the rebuild self-heal above has
+// nothing to rebuild. Vector search then silently stayed on TF-IDF. So on boot,
+// when any of the three is missing from the plugin root, install them in the
+// background, without asking (vector search is the default profile). Opt out with
+// `"autoInstallVectorDeps": false` in config.json (install.sh --no-vector writes it).
+// Same rules as the rebuild: async spawn so the MCP handshake is never blocked,
+// stdout never inherited (it is the MCP channel), latched once per process, and the
+// result is judged by a real load (depsInstalled re-probes), not npm's exit code.
+export const VECTOR_DEPS = ['@huggingface/transformers', 'better-sqlite3', 'sqlite-vec'] as const;
+const INSTALL_TIMEOUT_MS = 900_000;
+let installAttempted = false;
+
+function pluginRoot(): string | null {
+  try {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    return existsSync(path.join(root, 'package.json')) ? root : null;
+  } catch {
+    return null;
+  }
+}
+
+export function missingVectorDeps(root: string): string[] {
+  return VECTOR_DEPS.filter((d) => !existsSync(path.join(root, 'node_modules', ...d.split('/'))));
+}
+
+function runNpm(root: string, args: string[], timeoutMs: number): Promise<RebuildResult> {
   const npmCli = resolveNpmCli();
   const opts = { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] as ('ignore' | 'pipe')[] };
   try {
     const child = npmCli
-      ? spawn(process.execPath, [npmCli, 'rebuild', 'better-sqlite3'], opts)
-      : spawn('npm', ['rebuild', 'better-sqlite3'], { ...opts, shell: true });
-    return await new Promise<RebuildResult>((resolve) => {
+      ? spawn(process.execPath, [npmCli, ...args], opts)
+      : spawn('npm', args, { ...opts, shell: true });
+    return new Promise<RebuildResult>((resolve) => {
       let stderr = '';
       let timedOut = false;
       let settled = false;
@@ -99,26 +132,61 @@ async function rebuildNativeBindings(): Promise<RebuildResult> {
         clearTimeout(timer);
         resolve(r);
       };
-      // unref: a pending rebuild must never keep the process alive on shutdown.
-      const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); }, REBUILD_TIMEOUT_MS);
+      // unref: a pending npm run must never keep the process alive on shutdown.
+      const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); }, timeoutMs);
       timer.unref?.();
       child.stderr?.setEncoding('utf8');
-      // Keep only a bounded tail — a full compile log is large.
+      // Keep only a bounded tail — a full npm log is large.
       child.stderr?.on('data', (s: string) => { stderr = (stderr + s).slice(-500); });
       child.on('error', (e: Error) => finish({ attempted: true, ok: false, detail: `exit n/a: ${e.message}` }));
       child.on('close', (code: number | null) => {
-        if (timedOut) {
-          finish({ attempted: true, ok: false, detail: `timed out after ${REBUILD_TIMEOUT_MS / 1000}s` });
-        } else if (code !== 0) {
-          finish({ attempted: true, ok: false, detail: `exit ${code ?? 'n/a'}: ${stderr}`.trim() });
-        } else {
-          finish({ attempted: true, ok: true });
-        }
+        if (timedOut) finish({ attempted: true, ok: false, detail: `timed out after ${timeoutMs / 1000}s` });
+        else if (code !== 0) finish({ attempted: true, ok: false, detail: `exit ${code ?? 'n/a'}: ${stderr}`.trim() });
+        else finish({ attempted: true, ok: true });
       });
     });
   } catch (e: any) {
-    return { attempted: true, ok: false, detail: `threw: ${e?.message ?? String(e)}` };
+    return Promise.resolve({ attempted: true, ok: false, detail: `threw: ${e?.message ?? String(e)}` });
   }
+}
+
+async function installVectorDeps(): Promise<RebuildResult> {
+  const root = pluginRoot();
+  if (!root || missingVectorDeps(root).length === 0) return { attempted: false, ok: false };
+  return runNpm(
+    root,
+    ['install', '--no-save', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error', ...VECTOR_DEPS],
+    INSTALL_TIMEOUT_MS,
+  );
+}
+
+let __installImpl: () => Promise<RebuildResult> = async () => {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: without this guard a test run would npm-install into the shared node_modules.
+  if (process.env.NODE_ENV === 'test') return { attempted: false, ok: false };
+  return installVectorDeps();
+};
+export function __testsSetInstallImpl(fn: () => Promise<RebuildResult>): void {
+  if (process.env.NODE_ENV === 'test') { __installImpl = fn; installAttempted = false; }
+}
+
+/**
+ * Install missing optional vector deps in the background. Resolves true when an
+ * install ran and the deps now load; false when nothing was needed, it is opted
+ * out, or it failed (the failure is recorded in get_stats.recentErrors).
+ */
+export async function autoInstallVectorDeps(enabled: boolean, depsLoad: () => Promise<boolean>): Promise<boolean> {
+  if (!enabled || installAttempted) return false;
+  installAttempted = true;
+  const r = await __installImpl();
+  if (!r.attempted) return false;
+  if (r.ok && await depsLoad()) return true;
+  recordError(
+    `vectorStore: automatic install of the vector dependencies did not make them loadable ` +
+    `(${r.ok ? 'npm exited 0 but they still fail to load' : `npm install failed (${r.detail ?? 'non-zero exit'})`}). ` +
+    `Run 'npm install --no-save --omit=dev ${VECTOR_DEPS.join(' ')}' in the plugin dir and restart. ` +
+    `TF-IDF search still works.`
+  );
+  return false;
 }
 
 // Test seam (mirrors __testsSetEmbedder in embeddings.ts). The default impl is

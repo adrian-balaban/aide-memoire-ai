@@ -37,6 +37,9 @@ export interface TotalRecallConfig {
   largeMemoryTokens?: number;
   // false disables persisted tool-call telemetry in ~/.total-recall/telemetry (default true)
   telemetry?: boolean;
+  // false stops the server from installing missing vector deps on boot (default true;
+  // install.sh --no-vector writes false)
+  autoInstallVectorDeps?: boolean;
   // Spec-driven features; parsed by spec/config.ts (parseSpecConfig).
   specDriven?: unknown;
 }
@@ -110,7 +113,9 @@ export function largeMemoryTokens(): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 4000;
 }
 
-export const TELEMETRY_DIR = path.join(TOTAL_RECALL_DIR, 'telemetry');
+// Embedding model cache, shared by every plugin version dir (no re-download on update).
+export const MODELS_DIR = path.join(TOTAL_RECALL_DIR, 'models');
+export const TELEMETRY_DIR =path.join(TOTAL_RECALL_DIR, 'telemetry');
 export const INDEX_CACHE_PATH = path.join(TOTAL_RECALL_DIR, '.index-cache.txt');
 export const RECONCILE_REQUEST_FLAG = path.join(TOTAL_RECALL_DIR, '.reconcile-requested');
 

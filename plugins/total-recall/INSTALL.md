@@ -292,4 +292,13 @@ cd ~/.claude/plugins/cache/my-claude-plugins/total-recall/<VERSION>
 npm rebuild better-sqlite3
 ```
 
+If the version dir has **no `node_modules` at all** (the optional deps were never installed there, which is the normal state after `claude plugin update`), there is nothing to rebuild. The server then installs the three packages itself, in the background, on its first start in that dir, without asking; `get_stats` shows `vector.enabled: true` once it finishes (a few minutes on a slow link) and the vectors are backfilled. Turn this off with `"autoInstallVectorDeps": false` in `~/.total-recall/config.json` (`./install.sh --no-vector` writes it). If the install fails, `recentErrors` names the cause, and you can run it by hand in that version dir and restart Claude Code:
+
+```bash
+cd ~/.claude/plugins/cache/my-claude-plugins/total-recall/<VERSION>
+npm install --no-save --omit=dev @huggingface/transformers better-sqlite3 sqlite-vec
+```
+
+The model cache is shared, so the model is not downloaded again.
+
 (With deps properly installed, `get_stats` reports `vector.enabled: true` from a fresh session — vector search defaults to on.)
