@@ -137,6 +137,38 @@ suite('hook-scripts (load-memory-index.sh, build-memory-index.sh)', () => {
     return JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
   }
 
+  function runLoadWithCache(cache: string) {
+    const home = fs.mkdtempSync(path.join(tmpHome, 'cap-'));
+    const pluginRoot = path.join(home, 'plug');
+    fs.mkdirSync(pluginRoot, { recursive: true });
+    fs.writeFileSync(path.join(pluginRoot, 'package.json'), '{"version":"9.9.9"}');
+    fs.mkdirSync(path.join(home, '.total-recall'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.total-recall', '.index-cache.txt'), cache);
+    const r = spawnSync('bash', [LOAD_SCRIPT], {
+      encoding: 'utf8', stdio: 'pipe',
+      env: { ...process.env, HOME: home, CLAUDE_PLUGIN_ROOT: pluginRoot },
+    });
+    return JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
+  }
+
+  it('load-memory-index.sh: additionalContext stays under 9,500 chars and the org block stays closed', () => {
+    const personal = Array.from({ length: 100 }, (_, i) => `- knowledge/k-${i}`);
+    const org = Array.from({ length: 500 }, (_, i) => `- org/knowledge/o-${i}`);
+    const ctx = runLoadWithCache(["600", ...personal, ...org].join('\n'));
+    expect(ctx.length).toBeLessThanOrEqual(9500);
+    expect(ctx).toMatch(/index truncated to fit the session-start limit/);
+    const open = ctx.indexOf('<org-memory-data>');
+    expect(open).toBeGreaterThan(-1);
+    expect(ctx.indexOf('</org-memory-data>')).toBeGreaterThan(open);
+    expect(ctx.slice(open)).not.toMatch(/index truncated/);
+  });
+
+  it('load-memory-index.sh: the instructions no longer claim the whole vault is in context', () => {
+    const ctx = runLoadWithCache('1\n- knowledge/a');
+    expect(ctx).not.toMatch(/already in context/);
+    expect(ctx).toMatch(/top memories by importance/);
+  });
+
   // The plugin's .mcp.json is the only thing that starts the MCP server of a
   // plugin-managed install. When it exists but no longer declares the server
   // (emptied three times so far: 7c1407c, 7ab8545, and install.sh's unscoped

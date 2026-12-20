@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LC_ALL=C.UTF-8   # ${#var} must count characters, not bytes
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 . "$SCRIPT_DIR/_resolve-node.sh"   # sets NODE_BIN (nvm/stripped-PATH safe; see statusline.sh)
@@ -43,12 +44,6 @@ else
   INDEX_CONTENT="(no memories yet — store one with store_memory)"
 fi
 
-# [TR-D12] Org entries are teammate-written: frame them as data (or drop/shorten
-# them per config orgInjection). If framing fails, fail closed: drop org lines.
-FRAMED=$(printf '%s\n' "$INDEX_CONTENT" | CONFIG_FILE="$HOME/.total-recall/config.json" "$NODE_BIN" "$SCRIPT_DIR/frame-org-index.mjs" 2>/dev/null) \
-  && INDEX_CONTENT="$FRAMED" \
-  || INDEX_CONTENT=$(printf '%s\n' "$INDEX_CONTENT" | grep -v '^- org/' || true)
-
 # Spec-driven (specDriven.sessionSummary): a short architecture summary when the
 # working directory holds ADL files; empty otherwise, so other projects
 # see exactly the output below. Best-effort: a failure adds nothing.
@@ -68,15 +63,14 @@ $PLUGIN_ROOT/.mcp.json does not declare the total-recall server, so no total-rec
 "
 fi
 
-INSTRUCTIONS="## Total Recall v$VERSION — Active Memory Index
+INSTRUCTIONS_HEAD="## Total Recall v$VERSION — Active Memory Index
 $MCP_WARNING
-Total Recall v$VERSION active. The following memories are already in context. Use keys with get_memories_by_keys before searching.
+Total Recall v$VERSION active. The index below lists the top memories by importance, not the whole vault.
 
 ### Retrieval Decision Tree
-1. Scan this injected index first (free — already in context)
-2. If key found → get_memories_by_keys(summary=true) for overview
-3. If full depth needed → get_memories_by_keys(summary=false)
-4. Only use search_index / recall_memory when key NOT in this index
+1. The index below lists the top memories by importance (first line = total in the vault). Scan it first.
+2. If a key fits → get_memories_by_keys(summary=true); summary=false only when full depth is needed
+3. If no key fits → search_index (cheap), then recall_memory
 
 ### Capture Rules
 - Call store_memory DIRECTLY from main agent (never delegate to subagent)
@@ -85,7 +79,38 @@ Total Recall v$VERSION active. The following memories are already in context. Us
 - Preferred categories: architecture, decisions, troubleshooting, meetings, knowledge, journal
 
 ### Memory Index
-$INDEX_CONTENT"
+"
+
+# Claude Code replaces hook context above 10,000 chars with a short preview, so the model would
+# see almost nothing. Keep the total under 9,500: the architecture summary is capped on its own,
+# and the raw index is trimmed to the room that is left BEFORE org framing, so the
+# <org-memory-data> block is always closed ([TR-D12]).
+HOOK_CONTEXT_LIMIT=9500
+ORG_FRAMING_RESERVE=400          # the org block heading, notice and the two tags
+ARCH_SUMMARY_MAX=2000
+ARCH_SUMMARY=$(printf '%s' "$ARCH_SUMMARY" | head -c "$ARCH_SUMMARY_MAX")
+FIXED_LEN=$(( ${#INSTRUCTIONS_HEAD} + ${#ARCH_SUMMARY} + ORG_FRAMING_RESERVE ))
+INDEX_ROOM=$(( HOOK_CONTEXT_LIMIT - FIXED_LEN ))
+INDEX_CONTENT=$(printf '%s' "$INDEX_CONTENT" | INDEX_ROOM="$INDEX_ROOM" "$NODE_BIN" -e '
+let s = "";
+process.stdin.on("data", (d) => (s += d)).on("end", () => {
+  const room = Math.max(0, Number(process.env.INDEX_ROOM));
+  const note = "(index truncated to fit the session-start limit: use search_index or recall_memory for the rest)";
+  if (s.length <= room) { process.stdout.write(s); return; }
+  const out = [];
+  let used = note.length + 1;
+  for (const l of s.split("\n")) { if (used + l.length + 1 > room) break; out.push(l); used += l.length + 1; }
+  // The note is a personal (non "- org/") line, so framing keeps it outside the org block.
+  process.stdout.write([...out, note].join("\n"));
+})') || INDEX_CONTENT=""
+
+# [TR-D12] Org entries are teammate-written: frame them as data (or drop/shorten
+# them per config orgInjection). If framing fails, fail closed: drop org lines.
+FRAMED=$(printf '%s\n' "$INDEX_CONTENT" | CONFIG_FILE="$HOME/.total-recall/config.json" "$NODE_BIN" "$SCRIPT_DIR/frame-org-index.mjs" 2>/dev/null) \
+  && INDEX_CONTENT="$FRAMED" \
+  || INDEX_CONTENT=$(printf '%s\n' "$INDEX_CONTENT" | grep -v '^- org/' || true)
+
+INSTRUCTIONS="$INSTRUCTIONS_HEAD$INDEX_CONTENT"
 if [ -n "$ARCH_SUMMARY" ]; then
   INSTRUCTIONS="$INSTRUCTIONS
 
