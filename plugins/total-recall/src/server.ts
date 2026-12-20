@@ -140,7 +140,10 @@ export async function main() {
   // After `claude plugin update` the version dir has no optional vector deps:
   // install them in the background (no prompt; opt out with
   // autoInstallVectorDeps: false), then backfill the vectors via reconcile.
-  void autoInstallVectorDeps(loadConfig().autoInstallVectorDeps !== false, depsInstalled)
+  // Promise.resolve().then: a synchronous throw lands in .catch instead of
+  // rejecting main() (whose catch exits the process).
+  void Promise.resolve()
+    .then(() => autoInstallVectorDeps(loadConfig().autoInstallVectorDeps !== false, depsInstalled))
     .then((installed) => { if (installed) reconcileIndex(); })
     .catch((e) => recordError(`autoInstallVectorDeps: ${e?.message ?? e}`));
 }

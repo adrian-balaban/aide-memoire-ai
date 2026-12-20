@@ -148,6 +148,7 @@ vi.mock('../vectorStore.js', () => ({
   searchVector: vi.fn().mockResolvedValue([]),
   deleteVector: vi.fn().mockResolvedValue(undefined),
   listVectorKeys: vi.fn().mockResolvedValue(null),
+  autoInstallVectorDeps: vi.fn().mockResolvedValue(false),
 }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
