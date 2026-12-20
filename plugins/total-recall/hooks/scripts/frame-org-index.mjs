@@ -1,6 +1,7 @@
 // Frames org-vault entries of the injected memory index as data, not instructions.
 // stdin: index cache text; env CONFIG_FILE: path to ~/.total-recall/config.json.
 // orgInjection (config.json): "index" (default) | "titles" | "off".
+// With indexLineFormat "compact" (default) lines carry no title, so "titles" equals "index".
 // Org lines are the ones whose key starts with "org/" ("- org/<cat>/<key>: ...").
 import { readFileSync } from 'node:fs';
 
@@ -27,7 +28,9 @@ process.stdin.on('data', (d) => (input += d)).on('end', () => {
   let org = lines.filter(isOrg);
   if (mode === 'off' || org.length === 0) { process.stdout.write(rest.join('\n')); return; }
   if (mode === 'titles') {
-    org = org.map((l) => '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim());
+    org = org.map((l) => (l.includes(':')
+      ? '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim()
+      : l));
   }
   // After the titles-mode rewrite, which slices the line apart.
   org = org.map(defuseOrgTags);

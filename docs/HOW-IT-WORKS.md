@@ -89,8 +89,10 @@ Every key is optional:
 | `orgRepo` | none | Git URL of the team repo; set by `install.sh --org-repo` |
 | `orgBranch` | `knowledge` | Branch the org sync pushes to and pulls from |
 | `allowedEmailDomains` | `[]` | Email domains the privacy filter lets through |
-| `orgInjection` | `index` | How org entries appear in the injected index: `index`, `titles` or `off` |
+| `orgInjection` | `index` | How org entries appear in the injected index: `index`, `titles` or `off`. With the default compact lines (`indexLineFormat`) there are no titles, so `titles` equals `index` unless `indexLineFormat` is `full` |
 | `enableMultilingualSearch` | `true` | Multilingual text search; read on every search, no restart needed |
+| `indexCharBudget` | `7000` | Most characters of the index injected at session start (about 1.8k tokens; about 80 keys with typical slug-length keys); `0` = no limit. Keeps the whole hook context under the host's 10,000-character cap, above which the model sees only a short preview |
+| `indexLineFormat` | `compact` | `compact` lists `- key`; `full` lists `- key: title [tags] (category)` and fits fewer entries in the budget |
 | `indexMaxEntries` | `300` | Most memories listed in the index injected at session start (about 10k tokens at the cap); `0` = no cap. Above it, no-prune memories come first, then the most important, then the most recently updated; the count line still shows the real total and a last line says how many were left out. The rest are found with `search_index` / `recall_memory`. Applies to the hook's index and to `total-recall://index` |
 | `orgSync` | `hook` | Who pushes org memories: `hook` (the PostToolUse hook, Claude Code and Gemini) or `server` (the MCP server itself, for hosts without hooks such as Visual Studio). Set one, never both; in `server` mode the hook does nothing for org keys |
 | `embeddingModel` | multilingual model | Semantic-search model; see [Languages](#languages) |

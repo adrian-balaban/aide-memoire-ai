@@ -112,6 +112,18 @@ describe('host context (resources + prompts)', () => {
     }
   });
 
+  it('titles mode leaves compact org lines (no ":") unchanged, script and server alike', () => {
+    const raw = '2\n- knowledge/a\n- org/knowledge/b';
+    const server = frameOrgIndex(raw, 'titles');
+    expect(server).toContain('- org/knowledge/b');
+    expect(server).not.toContain('- - org/');
+    const script = path.resolve(__dirname, '..', '..', 'hooks', 'scripts', 'frame-org-index.mjs');
+    const cfg = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tr-frame-')), 'config.json');
+    fs.writeFileSync(cfg, JSON.stringify({ orgInjection: 'titles' }));
+    const r = spawnSync(process.execPath, [script], { input: raw, encoding: 'utf8', env: { ...process.env, CONFIG_FILE: cfg } });
+    expect(r.stdout).toBe(server);
+  });
+
   it('serves the workflow prompt and a path-free sync status', async () => {
     const client = await connect();
     const p = await client.getPrompt({ name: 'memory-workflow' });

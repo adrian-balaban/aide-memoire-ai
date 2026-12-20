@@ -9,7 +9,7 @@ description: Use when storing or retrieving memories with the Total Recall plugi
 
 Follow this order strictly — earlier steps are cheaper:
 
-1. **Scan injected index first** (already in context — free, zero tokens)
+1. **Scan injected index first** (top memories by importance; the first line is the vault total)
    - At session start, up to `indexMaxEntries` memories (default 300) were injected
    - Check it before calling any MCP tool; a missing key may simply be beyond the cap
 2. **Key found in index?** → `get_memories_by_keys(keys=[...], summary=true)`

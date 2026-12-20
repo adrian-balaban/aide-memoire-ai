@@ -12,7 +12,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 export const WORKFLOW_RULES = [
   '### Retrieval order (cheapest first)',
-  '1. Scan the memory index (resource total-recall://index) — already free.',
+  '1. Scan the memory index (resource total-recall://index): it lists the top memories by importance.',
   '2. get_memories_by_keys(summary=true) for a known key; summary=false only when full depth is needed.',
   '3. search_index (metadata only), then recall_memory (TF-IDF + decay); full=true only when needed.',
   '',
@@ -61,7 +61,9 @@ export function frameOrgIndex(text: string, mode: string): string {
   const m = mode === 'titles' || mode === 'off' ? mode : 'index';
   if (m === 'off' || org.length === 0) return rest.join('\n');
   if (m === 'titles') {
-    org = org.map((l) => '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim());
+    org = org.map((l) => (l.includes(':')
+      ? '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim()
+      : l));
   }
   // Defuse AFTER the titles-mode rewrite: that step slices the line apart, so defusing
   // first would leave a tag reassembled from the pieces.
@@ -106,7 +108,7 @@ export function register(server: McpServer): void {
   server.registerResource(
     'index',
     'total-recall://index',
-    { title: 'Memory index', description: 'Keys, titles and tags of all memories, with org entries framed as untrusted data.', mimeType: 'text/markdown' },
+    { title: 'Memory index', description: 'Top memory keys by importance, with org entries framed as untrusted data.', mimeType: 'text/markdown' },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: readIndexResource() }] }),
   );
   server.registerResource(

@@ -86,7 +86,7 @@ This is an MCP server that exposes 22 tools: 17 for persistent memory management
 - `src/tfidf.ts` — `tokenize`, `rebuildInvertedIndex`, `registerDocument`/`deregisterDocument` (incremental updates), `tfidfSearch` (supports RO/EN bilingual query expansion if `enableMultilingualSearch` is true)
 - `src/vault-scan.ts` — `reconcileIndex`, `indexFile`, `slugify`, `tokenEstimate` (re-exports `keyFromPath`/`deriveCategory`/`isReservedKey` from `vault-walk.ts`)
 - `src/vault-walk.ts` — the one definition of which files in a vault are memories (`listVaultFiles`: skips symlinks, `EXCLUDED_DIRS` in any casing, and the personal `org/` subtree) and how keys/categories derive from paths. Imports only `paths` ([TR-S13])
-- `src/index-cache.ts` + `src/hooks/build-index-cache.ts` — render and build `.index-cache.txt`. Since 1.8.0 it is capped by `indexMaxEntries` (default 300, `0` = no cap): no-prune first, then importance, then newest; the total and omitted count remain visible. The bundled entry is the cache's only writer ([TR-W8]) and imports only `paths`, the vault walk, `frontmatter` and `atomic-write` ([TR-S14]).
+- `src/index-cache.ts` + `src/hooks/build-index-cache.ts` — render and build `.index-cache.txt`. It is capped by `indexCharBudget` (default 7000 chars, `0` = none) and `indexMaxEntries` (default 300, `0` = no cap): no-prune first, then importance, then newest; the total and omitted count remain visible. The bundled entry is the cache's only writer ([TR-W8]) and imports only `paths`, the vault walk, `frontmatter` and `atomic-write` ([TR-S14]).
 - `src/atomic-write.ts` — write-tmp + fsync + rename leaf, shared by `persistence.ts` and the cache bundle; failures go to a caller-supplied sink
 - `src/dates.ts` — `parseRelativeDate`
 - `src/journal.ts` — `appendJournal`
@@ -142,7 +142,7 @@ Use Node 26 locally (`.nvmrc`, `mise.toml`): it is what the gate runs, and a nat
 
 When using total-recall tools, follow the retrieval order in `skills/memory-workflow/SKILL.md`:
 
-1. Check the injected index already in context (free)
+1. Scan the injected index (top memories by importance, not the whole vault)
 2. `get_memories_by_keys(..., summary=true)` — if key is known
 3. `get_memories_by_keys(..., summary=false)` — if full content needed
 4. `search_index(query=...)` — metadata-only, no file reads
