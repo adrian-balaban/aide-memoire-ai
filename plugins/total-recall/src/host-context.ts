@@ -61,7 +61,9 @@ export function frameOrgIndex(text: string, mode: string): string {
   const m = mode === 'titles' || mode === 'off' ? mode : 'index';
   if (m === 'off' || org.length === 0) return rest.join('\n');
   if (m === 'titles') {
-    org = org.map((l) => '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim());
+    org = org.map((l) => (l.includes(':')
+      ? '- ' + l.slice(l.indexOf(':') + 1).replace(/\s*\[[^\]]*\]\s*\([^)]*\)\s*$/, '').trim()
+      : l));
   }
   // Defuse AFTER the titles-mode rewrite: that step slices the line apart, so defusing
   // first would leave a tag reassembled from the pieces.
