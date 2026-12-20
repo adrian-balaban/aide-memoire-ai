@@ -399,10 +399,17 @@
     },
     {
       "name": "get_stats",
-      "description": "Total memories, by-category breakdown, cache stats, performance percentiles.",
+      "description": "Total memories, by-category breakdown, cache stats, performance percentiles, and persisted usage (calls, tokens returned, latency, search precision) for a period.",
       "inputSchema": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["today", "7d", "30d"],
+            "default": "7d",
+            "description": "Window for persisted usage statistics."
+          }
+        }
       }
     },
     {

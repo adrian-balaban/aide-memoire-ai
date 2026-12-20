@@ -11,6 +11,7 @@ DEFINE SYSTEM Total Recall AS tr
     DEFINE COMPONENT Search AS search
     DEFINE COMPONENT Vectors AS vectors
     DEFINE COMPONENT Tool Registry AS registry
+    DEFINE COMPONENT Telemetry AS telemetry
     DEFINE COMPONENT Tools AS tools
     DEFINE COMPONENT Server AS server
     DEFINE COMPONENT Spec AS spec
@@ -29,6 +30,8 @@ ASSERT(Each of the store, mutate, query, recall and rerank tools has no dependen
 # Paths is only for redactPaths(), so a tool error never leaks the user's home layout
 ASSERT(Tool Registry depends only on State and Paths) # [TR-S6]
 ASSERT(Spec has no dependency on Tools) # [TR-S8]
+# Persisted usage events: sizes, timing and memory keys, never arguments or content
+ASSERT(Telemetry depends only on Paths) # [TR-S19]
 
 ASSERT(Total Recall has no circular dependencies) # [TR-S7]
 ASSERT(State has no dependency on any other component) # [TR-S9]
