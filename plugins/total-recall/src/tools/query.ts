@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Adrian Balaban
+import { readEvents, aggregate, telemetryEnabled } from '../telemetry.js';
 import { computeRetentionStrength, daysSince } from '../ebbinghaus.js';
 import { toCutoff, inDateWindow } from '../dates.js';
 import { memIndex, errors, perfSamples } from '../state.js';
@@ -112,7 +113,25 @@ export function getMemoriesByKeys(args: any): any {
   });
 }
 
-export async function getStats(): Promise<any> {
+const PERIOD_DAYS = { today: 0, '7d': 6, '30d': 29 } as const;
+type Period = keyof typeof PERIOD_DAYS;
+
+function usageFor(period: Period): any {
+  if (!telemetryEnabled()) return { period, disabled: true };
+  const to = new Date();
+  const from = new Date(to);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - PERIOD_DAYS[period]);
+  const events = readEvents(from, to);
+  const cache = events.filter((e) => e.tool === '_cache').reduce(
+    (s, e) => ({ hits: s.hits + (e.cache?.hits ?? 0), misses: s.misses + (e.cache?.misses ?? 0) }),
+    { hits: 0, misses: 0 },
+  );
+  return { period, ...aggregate(events.filter((e) => e.tool !== '_cache')), cache };
+}
+
+export async function getStats(args: any = {}): Promise<any> {
+  const period: Period = args?.period in PERIOD_DAYS ? args.period : '7d';
   const byCategory: Record<string, number> = {};
   for (const m of Object.values(memIndex)) {
     byCategory[m.category] = (byCategory[m.category] ?? 0) + 1;
@@ -151,6 +170,7 @@ export async function getStats(): Promise<any> {
     byCategory,
     cache: contentCache.stats(),
     performance: { samples: perf.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99) },
+    usage: usageFor(period),
     // 7.1 (REVIEW 7.3): redact absolute vault/HOME paths before surfacing to an
     // MCP client — a teammate calling get_stats must not read another user's
     // $HOME or vault root out of an error message. The in-memory `errors` array
@@ -295,7 +315,9 @@ const getMemoriesByKeysSchema = {
   summary: z.boolean().default(false),
 };
 
-const getStatsSchema = {};
+const getStatsSchema = {
+  period: z.enum(['today', '7d', '30d']).default('7d').describe('Window for persisted usage statistics.'),
+};
 
 const getTimelineSchema = {
   since: z.string().optional().describe('Relative or ISO date. Lower bound on updated.'),
@@ -339,7 +361,7 @@ export function register(server: McpServer) {
     'get_stats',
     {
       annotations: TOOL_ANNOTATIONS.get_stats,
-      description: 'Total memories, by-category breakdown, cache stats, performance percentiles.',
+      description: 'Total memories, by-category breakdown, cache stats, performance percentiles, and persisted usage (calls, tokens returned, latency, search precision) for a period.',
       inputSchema: getStatsSchema,
     },
     wrapHandler('get_stats', getStats),

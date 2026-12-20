@@ -4,6 +4,7 @@ import * as path from 'path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { PERSONAL_VAULT, ORG_VAULT, DEFAULT_CATEGORIES, ensureDir, loadConfig } from './paths.js';
+import { recordError } from './state.js';
 import { parseSpecConfig } from './spec/config.js';
 import { loadIndexes, scheduleSave, recalcIdfNow, markIndexFresh } from './persistence.js';
 import { reconcileIndex } from './vault-scan.js';
@@ -24,7 +25,9 @@ import { register as registerRerank } from './tools/rerank.js';
 import { register as registerBulk } from './tools/bulk.js';
 import { register as registerArchitecture } from './tools/architecture.js';
 import { register as registerHostContext } from './host-context.js';
-import { setToolListener } from './tools/registry.js';
+import { setToolListener, setCallObserver } from './tools/registry.js';
+import { appendCallEvent, pruneTelemetry, telemetryEnabled } from './telemetry.js';
+import { contentCache } from './lru-cache.js';
 import { afterToolResult } from './org-sync.js';
 
 // ─── Plugin metadata ─────────────────────────────────────────────────────────
@@ -85,6 +88,22 @@ setToolListener(afterToolResult);
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 
+// Persisted per-call telemetry (config `telemetry: false` turns it off). Best effort: a
+// failure to write never reaches the tool call (the registry guards the observer).
+function startTelemetry(): void {
+  if (!telemetryEnabled()) return;
+  try { pruneTelemetry(); } catch (e: any) { recordError(`telemetry prune: ${e?.message ?? e}`); }
+  setCallObserver((e) => appendCallEvent(e));
+}
+
+// Process-lifetime cache counters, written once at shutdown as the '_cache' pseudo-tool.
+export function recordCacheStats(): void {
+  if (!telemetryEnabled()) return;
+  const c = contentCache.stats();
+  try { appendCallEvent({ tool: '_cache', ms: 0, outChars: 0, ok: true, cache: { hits: c.hits, misses: c.misses } }); }
+  catch { /* best effort */ }
+}
+
 export async function main() {
   process.stderr.write(`total-recall v${PLUGIN_VERSION} starting\n`);
   ensureDir(PERSONAL_VAULT);
@@ -109,6 +128,7 @@ export async function main() {
   // inverted-index rebuild (recalcIdfNow just did it synchronously).
   scheduleSave();
   markIndexFresh();
+  startTelemetry();
   const transport = new StdioServerTransport();
   await server.connect(transport);
   // Polling reconcile trigger: SessionStart hooks drop a marker file when the

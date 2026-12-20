@@ -45,6 +45,38 @@ type ToolListener = (tool: string, args: any, result: any) => void;
 let toolListener: ToolListener | null = null;
 export function setToolListener(l: ToolListener | null): void { toolListener = l; }
 
+// One event per tool call for persisted telemetry (server.ts wires it to telemetry.ts).
+// Kept as a plain callback so the registry still depends only on State and Paths ([TR-S6]).
+// Never carries arguments or content: only sizes, timing and the memory keys involved.
+// fetched: the call returned memory content (get_memories_by_keys, recall_memory with full=true).
+export interface CallEvent { tool: string; ms: number; outChars: number; ok: boolean; keys?: string[]; fetched?: true }
+type CallObserver = (e: CallEvent) => void;
+let callObserver: CallObserver | null = null;
+export function setCallObserver(o: CallObserver | null): void { callObserver = o; }
+
+const MAX_EVENT_KEYS = 20;
+const SEARCH_TOOLS = new Set(['search_index', 'recall_memory', 'rerank_memories']);
+function resultKeys(result: any): string[] {
+  const list = Array.isArray(result) ? result : (result?.results ?? []);
+  return list.map((r: any) => r?.key).filter((k: unknown): k is string => typeof k === 'string');
+}
+function eventKeys(tool: string, args: any, result: any): string[] | undefined {
+  const fetched = tool === 'get_memories_by_keys' ? args?.keys : undefined;
+  if (Array.isArray(fetched)) return fetched.slice(0, MAX_EVENT_KEYS).map(String);
+  return SEARCH_TOOLS.has(tool) ? resultKeys(result).slice(0, MAX_EVENT_KEYS) : undefined;
+}
+function isFetch(tool: string, args: any): boolean {
+  return tool === 'get_memories_by_keys' || (tool === 'recall_memory' && args?.full === true);
+}
+function emit(e: CallEvent): void {
+  try { callObserver?.(e); } catch (err: any) { recordError(`telemetry: ${err?.message ?? err}`); }
+}
+function emitSuccess(name: string, args: any, result: any, ms: number, outChars: number): void {
+  const keys = eventKeys(name, args, result);
+  emit({ tool: name, ms, outChars, ok: true,
+    ...(keys ? { keys } : {}), ...(isFetch(name, args) ? { fetched: true as const } : {}) });
+}
+
 // MCP tool annotations: all four hints, explicit, for every tool. They are hints for
 // the client, not an access control. readOnly means no change to anything stored, so a
 // tool that bumps access counts or warms the vector store is not read-only. openWorld
@@ -92,16 +124,21 @@ export function wrapHandler(name: string, handler: ToolHandler) {
       const result = await handler(args ?? {});
       // #21: route through the shared bounded-append helper (amortized-O(1)
       // trim) — perfSamples is read only by getStats for the percentile calc.
-      recordPerfSample(Date.now() - start);
+      const ms = Date.now() - start;
+      recordPerfSample(ms);
       toolListener?.(name, args ?? {}, result);
-      return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+      const text = JSON.stringify(result, null, 2);
+      emitSuccess(name, args, result, ms, text.length);
+      return { content: [{ type: 'text' as const, text }] };
     } catch (e: any) {
       recordError(`${name}: ${e.message}`);
+      const errText = `Error: ${redactPaths(String(e?.message ?? e))}`;
+      emit({ tool: name, ms: Date.now() - start, outChars: errText.length, ok: false });
       return {
         // Filesystem paths in an error (EACCES, ENOENT, ...) are redacted the same
         // way get_stats redacts recentErrors: the caller learns which vault, not the
         // user's home layout. recordError above keeps the raw text for local debugging.
-        content: [{ type: 'text' as const, text: `Error: ${redactPaths(String(e?.message ?? e))}` }],
+        content: [{ type: 'text' as const, text: errText }],
         isError: true,
       };
     }

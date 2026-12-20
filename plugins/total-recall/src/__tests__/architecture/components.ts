@@ -71,6 +71,7 @@ export const COMPONENT_FILES: Record<string, RegExp> = {
   search: /^src\/(tfidf|ebbinghaus|rrf)\.ts$/,
   vectors: /^src\/(embeddings|vectorStore)\.ts$/,
   registry: REGISTRY,
+  telemetry: /^src\/telemetry\.ts$/,
   tools: /^src\/tools\/(?!registry\.ts$)/,
   server: /^src\/(index|server|host-context|org-sync)\.ts$/,
   spec: /^src\/spec\/(?!(config|fields|elements|adl-parse)\.ts$)/,

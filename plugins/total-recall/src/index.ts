@@ -10,7 +10,7 @@
 // registers the ListTools/CallTool handlers, and exports main(). The test suite
 // drives the server by importing this file and invoking the captured handlers.
 
-import { main } from './server.js';
+import { main, recordCacheStats } from './server.js';
 import { flushPending } from './persistence.js';
 import { flushEmbeddings } from './embeddings.js';
 
@@ -41,6 +41,7 @@ async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   flushPending();
+  recordCacheStats();
   try { await flushEmbeddings(); } catch {}
   process.exit(0);
 }

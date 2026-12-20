@@ -57,8 +57,8 @@ const MATRIX: Record<string, ArtifactRule> = {
   // Several files pass VECTORS_DB around; what makes a writer is a SQL write statement, and only the store has them.
   'vectors.db': { ref: /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|DELETE\s+FROM|CREATE\s+(?:VIRTUAL\s+)?TABLE|DROP\s+TABLE)\b/, writers: ['src/vectorStore.ts'] },
 };
-// Raw fs sinks, by file: atomic-write is the leaf, journal the audit trail, the two tools write memory files.
-const FS_WRITERS = ['src/atomic-write.ts', 'src/auto-reconcile.ts', 'src/journal.ts', 'src/tools/mutate.ts', 'src/tools/store.ts'];
+// Raw fs sinks, by file: atomic-write is the leaf, journal the audit trail, telemetry the usage log, the two tools write memory files.
+const FS_WRITERS = ['src/atomic-write.ts', 'src/auto-reconcile.ts', 'src/journal.ts', 'src/telemetry.ts', 'src/tools/mutate.ts', 'src/tools/store.ts'];
 
 function artifactWriters(base: string, rule: ArtifactRule): string[] {
   return listFiles(base, 'src', /\.ts$/)

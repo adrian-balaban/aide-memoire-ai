@@ -167,6 +167,15 @@ describe('architecture fitness functions', () => {
       await expect(rule).toPassAsync();
     });
 
+    it('[TR-S19] telemetry depends on nothing but paths', async () => {
+      const rule = projectFiles()
+        .inPath(/^src\/telemetry\.ts$/)
+        .shouldNot()
+        .dependOnFiles()
+        .inPath(/^src\/(?!__tests__\/|paths\.ts$|telemetry\.ts$)/);
+      await expect(rule).toPassAsync();
+    });
+
     it('[TR-S14] the index cache never depends on state, vectors or persistence', async () => {
       const rule = projectFiles().inPath(INDEX_CACHE).shouldNot().dependOnFiles().inPath(STATE_VECTORS_PERSISTENCE);
       await expect(rule).toPassAsync();
