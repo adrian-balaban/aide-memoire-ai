@@ -5,6 +5,7 @@
 **Goal:** Make sure the SessionStart memory index reaches the model whole and cheaply. Keep per-tool usage (calls, latency, tokens returned, search precision) on disk so it survives restarts. Make "never accessed" and oversized memories visible and actionable.
 
 **Architecture:** Three independent phases, each one PR.
+
 - **A** changes the index cache rendering from a count cap to a character budget with a compact line format. It also adds a hard cap in the hook script.
 - **B** adds a call observer to the tool registry and a new `src/telemetry.ts` that appends one JSONL line per tool call under `~/.total-recall/telemetry/`. `get_stats` aggregates those lines.
 - **C** pins the `accessCount` semantics with tests and adds size warnings for large memories.
@@ -15,9 +16,10 @@ All paths below are relative to `plugins/total-recall/` unless they start with `
 
 **Run after every task, not only at the end:** `HOME=$(mktemp -d) npm test && npm run typecheck && npm run test:architecture-checks`. The architecture suite has ratchets ([TR-S12] file partition, [TR-Q9] complexity, [TR-Q10] duplicate lines) that a single new file or a longer function can trip.
 
-### Review corrections (2026-12-15)
+## Review corrections (2026-12-15)
 
 This plan was reviewed against the code before Phase A2. The corrections are already folded into the tasks below:
+
 - **A1 is done** (`6f4ab5b`, plus a fix-up): the commit used `ranked(entries).slice(0, max)`, which lists nothing when `max = 0`; one test had been loosened until it no longer tested the ranking; the new test helper did not typecheck (`exactOptionalPropertyTypes`); the `[TR-C7]` resource test still expected the full line format.
 - **A3** cut the context from the end. The end is the architecture summary and the org block, so the cut could drop `</org-memory-data>` ([TR-D12]). The cap now trims raw index lines *before* framing.
 - **B1/B3**: `recall_memory` defaults to `full=false` (metadata only, no access bump), so it is not a fetch. Only `get_memories_by_keys` and `recall_memory(full=true)` count.
@@ -75,7 +77,7 @@ total-recall stats --days 7 | sed -n 1,12p          # expect: "truncated to prev
 
 - [ ] **Step 3: Confirm the host limit**
 
-Look up the hook output cap in the Claude Code hooks reference (`claude-code-guide` agent, or https://code.claude.com/docs hooks page, section on `additionalContext`/output limits). Expected answer: **10,000 characters**. Above that, the output is saved to a file and replaced by a preview. (Observed on 2026-12-15: a 53.1 KB SessionStart output was saved to `tool-results/hook-…-additionalContext.txt` and replaced by a 2 KB preview.) If the documented number differs, use it as `HOOK_CONTEXT_LIMIT` in Task A3 and as the base for `DEFAULT_CHAR_BUDGET` in Task A1 (budget = limit − 3,000).
+Look up the hook output cap in the Claude Code hooks reference (`claude-code-guide` agent, or <https://code.claude.com/docs> hooks page, section on `additionalContext`/output limits). Expected answer: **10,000 characters**. Above that, the output is saved to a file and replaced by a preview. (Observed on 2026-12-15: a 53.1 KB SessionStart output was saved to `tool-results/hook-…-additionalContext.txt` and replaced by a 2 KB preview.) If the documented number differs, use it as `HOOK_CONTEXT_LIMIT` in Task A3 and as the base for `DEFAULT_CHAR_BUDGET` in Task A1 (budget = limit − 3,000).
 
 ---
 
@@ -84,6 +86,7 @@ Look up the hook output cap in the Claude Code hooks reference (`claude-code-gui
 ### Task A1: Character budget and compact line format in `index-cache.ts` — DONE (`6f4ab5b` + fix-up)
 
 **Files:**
+
 - Modify: `src/paths.ts` (`TotalRecallConfig`, about line 31)
 - Modify: `src/index-cache.ts:24-58`
 - Test: `src/__tests__/index-cache.test.ts`
@@ -240,6 +243,7 @@ Delete the old `keepTop` function: `ranked` replaces it.
 
 Run: `HOME=$(mktemp -d) npx vitest run src/__tests__/index-cache.test.ts`
 Expected: the new tests PASS. These older tests break and need the changes listed:
+
 - Tests that assert the `: title [tags] (category)` line shape: pass the format explicitly (`renderIndexCache(x, max, 0, 'full')`).
 - "leaves the given order alone when nothing is cut": the output is now always sorted by key. Rename it and expect key order.
 - The parity tests (`buildIndexCache` vs `renderFromMemory`, cache keys vs `reconcileIndex`): their key-extraction helpers slice up to `':'`, which a compact line does not have. Make them accept both shapes.
@@ -260,6 +264,7 @@ git commit -m "feat(index): cap the injected index by characters and default to 
 ### Task A2: `titles` org mode must not mangle compact lines
 
 **Files:**
+
 - Modify: `hooks/scripts/frame-org-index.mjs` (the `mode === 'titles'` map)
 - Modify: `src/host-context.ts` (the matching `titles` branch in `frameOrgIndex`)
 - Test: `src/__tests__/host-context.test.ts`
@@ -310,6 +315,7 @@ git commit -m "fix(org): titles mode leaves compact index lines intact"
 ### Task A3: Honest instructions and a hard cap in `load-memory-index.sh`
 
 **Files:**
+
 - Modify: `hooks/scripts/load-memory-index.sh` (the `INSTRUCTIONS=` block, the framing step, `ARCH_SUMMARY`)
 - Modify: `skills/memory-workflow/SKILL.md` (step 1), `src/host-context.ts` (`WORKFLOW_RULES` step 1, the `index` resource description), `CLAUDE.md` (Memory Workflow step 1, the `index-cache.ts` bullet)
 - Test: `src/__tests__/hook-scripts.test.ts`
@@ -450,6 +456,7 @@ git commit -m "docs: document indexCharBudget/indexLineFormat; bump to 2.1.0"
 ## Phase B — Persisted telemetry
 
 Design decisions (fixed; do not revisit while implementing):
+
 - **One JSONL line per tool call**, appended with `fs.appendFileSync` to `~/.total-recall/telemetry/YYYY-MM.jsonl`. With O_APPEND, a single write under 4 KB is atomic on local Linux/macOS filesystems. That makes the file safe with one server process per session and needs no locking or aggregation state.
 - **What is logged:** time, pid, tool, latency ms, result chars, ok flag, and for search/fetch tools the memory keys involved (at most 20). Arguments, queries and content are **never** logged. Keys are already file names on the same disk.
 - **Search precision** = share of `search_index` calls where at least one returned key was fetched by the same pid within 10 minutes. A fetch is `get_memories_by_keys` or `recall_memory(full=true)`. `recall_memory` with the default `full=false` returns metadata only and does not bump access: it is another search, and counting it would score the decision tree's own fallback (search_index → recall_memory, overlapping results) as "used".
@@ -459,6 +466,7 @@ Design decisions (fixed; do not revisit while implementing):
 ### Task B1: Call observer in the registry
 
 **Files:**
+
 - Modify: `src/tools/registry.ts` (after `setToolListener`, and inside `wrapHandler`)
 - Test: `src/__tests__/registry-observer.test.ts` (new)
 
@@ -582,6 +590,7 @@ git commit -m "feat(registry): emit a CallEvent per tool call for telemetry"
 ### Task B2: `src/telemetry.ts`: append, read, retention
 
 **Files:**
+
 - Modify: `src/paths.ts` (`TELEMETRY_DIR`, config key `telemetry?: boolean`)
 - Create: `src/telemetry.ts`
 - Modify: `src/__tests__/architecture/components.ts`, `architecture/adl/structure.adl`, `src/__tests__/architecture/fitness.test.ts` (the former Task B6, moved here: `[TR-S12]` fails as soon as `telemetry.ts` exists without a component)
@@ -748,6 +757,7 @@ git commit -m "feat(telemetry): append-only per-call JSONL with 3-month retentio
 ### Task B3: Aggregation (usage per tool and search precision)
 
 **Files:**
+
 - Modify: `src/telemetry.ts` (add `aggregate`)
 - Test: `src/__tests__/telemetry.test.ts` (append)
 
@@ -847,6 +857,7 @@ git commit -m "feat(telemetry): aggregate per-tool usage and search precision"
 ### Task B4: Wire it in `server.ts` and persist the cache counters
 
 **Files:**
+
 - Modify: `src/server.ts` (inside `main()`, before `server.connect`)
 - Modify: `src/index.ts` (signal handlers / shutdown path)
 - Test: `src/__tests__/index.test.ts` or the existing server boot test (append)
@@ -901,6 +912,7 @@ git commit -m "feat(server): persist tool-call telemetry and cache counters"
 ### Task B5: `get_stats` reports persisted usage
 
 **Files:**
+
 - Modify: `src/tools/query.ts` (`getStats` and its `registerTool` schema, about lines 115–175 and 339–345)
 - Test: `src/__tests__/query.test.ts` (append)
 
@@ -979,6 +991,7 @@ git commit -m "feat(get_stats): report persisted usage per period, cache counter
 ### Task C1: Pin what `accessCount` means
 
 **Files:**
+
 - Test: `src/__tests__/persistence-access.test.ts` (append)
 - Modify: `src/tools/query.ts` (`getStats`: add `neverFetched`)
 
@@ -1023,6 +1036,7 @@ git commit -m "feat(get_stats): report neverFetched and pin accessCount semantic
 ### Task C2: Warn about oversized memories
 
 **Files:**
+
 - Modify: `src/paths.ts` (`largeMemoryTokens?: number`)
 - Modify: `src/tools/store.ts` and `src/tools/mutate.ts` (the return objects of `storeMemory` / `updateMemory`)
 - Modify: `src/tools/query.ts` (`getStats`: `largest`, `oversized`)
