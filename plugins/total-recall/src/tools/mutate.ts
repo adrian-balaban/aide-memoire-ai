@@ -5,7 +5,7 @@ import * as os from 'os';
 import { parseFrontmatter, stringifyFrontmatter, withExecutiveSummary } from '../frontmatter.js';
 import { clampImportanceScore } from '../ebbinghaus.js';
 import { VECTORS_DB, NO_PRUNE_TAG } from '../paths.js';
-import { reconcileIndex, assertRegularFile, tokenEstimate, isReservedKey, readCachedOrFresh } from '../vault-scan.js';
+import { reconcileIndex, assertRegularFile, tokenEstimate, sizeWarning, isReservedKey, readCachedOrFresh } from '../vault-scan.js';
 import { rebuildInvertedIndex, registerDocument, deregisterDocument } from '../tfidf.js';
 import { memIndex, recordError } from '../state.js';
 import { contentCache } from '../lru-cache.js';
@@ -158,7 +158,7 @@ export function updateMemory(args: any): any {
   // Org memories stay out of the personal journal, mirroring store.ts.
   journalPersonal('update', key, meta.title, meta.isOrg);
 
-  return { key, message: 'Memory updated.' };
+  return { key, message: 'Memory updated.', ...sizeWarning(meta.tokenEstimate) };
 }
 
 export function deleteMemory(args: any): any {

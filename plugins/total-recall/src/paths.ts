@@ -33,6 +33,8 @@ export interface TotalRecallConfig {
   indexCharBudget?: number;
   // compact = "- key" (default); full = "- key: title [tags] (category)"
   indexLineFormat?: 'compact' | 'full';
+  // Warn when a stored memory is larger than this many tokens (default 4000)
+  largeMemoryTokens?: number;
   // false disables persisted tool-call telemetry in ~/.total-recall/telemetry (default true)
   telemetry?: boolean;
   // Spec-driven features; parsed by spec/config.ts (parseSpecConfig).
@@ -103,6 +105,11 @@ export const ORG_VAULT = config.orgVault
 export const VECTORS_DB = path.join(PERSONAL_VAULT, 'vectors.db');
 export const INDEX_PATH = path.join(TOTAL_RECALL_DIR, 'index.json');
 export const INVERTED_INDEX_PATH = path.join(TOTAL_RECALL_DIR, 'invertedIndex.json');
+export function largeMemoryTokens(): number {
+  const v = loadConfig().largeMemoryTokens;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 4000;
+}
+
 export const TELEMETRY_DIR = path.join(TOTAL_RECALL_DIR, 'telemetry');
 export const INDEX_CACHE_PATH = path.join(TOTAL_RECALL_DIR, '.index-cache.txt');
 export const RECONCILE_REQUEST_FLAG = path.join(TOTAL_RECALL_DIR, '.reconcile-requested');

@@ -11,6 +11,7 @@ import {
   VECTORS_DB,
   ensureDir,
   embeddingModel,
+  largeMemoryTokens,
 } from './paths.js';
 import { memIndex, recordError } from './state.js';
 import { keyFromPath, deriveCategory, isReservedKey, RESERVED_KEY_SEGMENTS, listVaultFiles } from './vault-walk.js';
@@ -82,6 +83,12 @@ export function slugify(title: string): string {
 
 export function tokenEstimate(text: string): number {
   return Math.ceil(text.length / 4);
+}
+
+// A store/update result field: set only when the memory is larger than `largeMemoryTokens`.
+export function sizeWarning(tokens: number): { warning?: string } {
+  if (tokens <= largeMemoryTokens()) return {};
+  return { warning: `This memory is ~${tokens} tokens; fetching it in full costs that much every time. Consider: split it or keep an executive summary at the top.` };
 }
 
 // Assert the on-disk entry at `filePath` is a regular file, not a symlink or

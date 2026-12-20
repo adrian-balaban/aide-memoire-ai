@@ -9,7 +9,7 @@ import { contentCache } from '../lru-cache.js';
 import { isVectorAvailable, depsInstalled } from '../embeddings.js';
 import { getVecMeta } from '../vectorStore.js';
 import { readMemoryContent, readCachedOrFresh, isReservedKey } from '../vault-scan.js';
-import { NO_PRUNE_TAG, VECTORS_DB, embeddingModel, redactPaths } from '../paths.js';
+import { NO_PRUNE_TAG, VECTORS_DB, embeddingModel, redactPaths, largeMemoryTokens } from '../paths.js';
 import type { MemoryMetadata } from '../types.js';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -171,6 +171,14 @@ export async function getStats(args: any = {}): Promise<any> {
     cache: contentCache.stats(),
     performance: { samples: perf.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99) },
     usage: usageFor(period),
+    // accessCount moves only on get_memories_by_keys and recall_memory(full=true), not on
+    // search_index or a metadata-only recall. So this counts memories never fetched, not never seen.
+    neverFetched: Object.values(memIndex).filter((m) => !m.accessCount).length,
+    largest: Object.values(memIndex)
+      .sort((a, b) => (b.tokenEstimate ?? 0) - (a.tokenEstimate ?? 0))
+      .slice(0, 5)
+      .map((m) => ({ key: m.key, tokens: m.tokenEstimate ?? 0 })),
+    oversized: Object.values(memIndex).filter((m) => (m.tokenEstimate ?? 0) > largeMemoryTokens()).length,
     // 7.1 (REVIEW 7.3): redact absolute vault/HOME paths before surfacing to an
     // MCP client — a teammate calling get_stats must not read another user's
     // $HOME or vault root out of an error message. The in-memory `errors` array

@@ -6,7 +6,7 @@ import * as path from 'path';
 import { parseFrontmatter, stringifyFrontmatter, withExecutiveSummary } from '../frontmatter.js';
 import { clampImportanceScore } from '../ebbinghaus.js';
 import { ORG_VAULT, PERSONAL_VAULT, HOME, ensureDir, NO_PRUNE_TAG, loadConfig } from '../paths.js';
-import { slugify, keyFromPath, tokenEstimate, deriveCategory, assertLstat, isReservedKey } from '../vault-scan.js';
+import { slugify, keyFromPath, tokenEstimate, sizeWarning, deriveCategory, assertLstat, isReservedKey } from '../vault-scan.js';
 import { memIndex, recordError } from '../state.js';
 import { registerDocument } from '../tfidf.js';
 import { contentCache } from '../lru-cache.js';
@@ -374,7 +374,7 @@ export function storeMemory(args: any): any {
 
   embedAndUpsert(key, body);
 
-  return { key, filePath, message: `Memory stored: ${key}` };
+  return { key, filePath, message: `Memory stored: ${key}`, ...sizeWarning(meta.tokenEstimate) };
 }
 // ─── Registration (Phase 6.1-6.3: schema co-located with handler) ──────────────
 // Raw Zod shape (not z.object()) — McpServer.registerTool wraps it. The shape
