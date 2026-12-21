@@ -102,7 +102,22 @@ Run this after every release, not just hardening ones.
 - [ ] The weekly scheduled benchmark (`Actions → mutation → benchmark-full`) is green within the last 7 days — targets: ≥1000 stores/s, recall p95 <150 ms at 20k memories, TF-IDF (`capabilities.adl`, enforced via `scripts/loadtest-budget.json`)
 - [ ] No scheduled run inside the window? Trigger it (`Actions → mutation → Run workflow`) and wait for `benchmark-full` to be green on the release SHA. `[TR-P6]`/`[TR-P7]` are calibrated on the CI runner, so a local run does not replace it.
 
-### Last full run: 2.1.1 (2026-12-21)
+### Last full run: 3.0.0 (2026-12-21)
+
+Run by Claude Code from an installed 3.0.0 session (local-marketplace channel, `aide-memoire-ai@aide-memoire-ai-local`). §0/§1 (update + restart) were skipped because 3.0.0 was already installed.
+
+- §2/§3: `claude mcp list` connected on `local-marketplace/plugins/aide-memoire-ai/dist/index.js`; `.mcp.json` declares the stdio server with `${CLAUDE_PLUGIN_ROOT}/dist/index.js`; banner showed v3.0.0 and the index was injected.
+- §4: store → search → get → update → re-fetch → delete round trip clean; the throwaway is gone from disk.
+- §5: `get_stats` reported `vector.enabled: true`, `depsPresent: true`, `storedModel` = the configured multilingual model, `recentErrors` empty. `rerank_memories` scored a Romanian query 0.55 against the English-only memory vs about 0.00 and -0.04 for the other keys (one direction only).
+- §6: an `org` throwaway pushed once (one `.sync.log` entry, commit `e5d0cd5` on the remote `knowledge` branch); `delete_memory` (force) reached the remote (`e8885c9`), and the key is gone from `org-vault/index.json` and the remote tree. `.sync-errors.log` stayed at 5 lines, all from July.
+- §7: the personal vault's last commit is a fresh "session snapshot"; the last `.extract.log` entry is `v3.0.0 … outcome=wrote … trigger=session-end`, which closes the open item from the 2.1.1 run. Three `outcome=cli-error` entries earlier today were all tagged v2.1.1 ("Prompt is too long"); none since.
+- §8: with a memory file at `chmod 000` (key not previously read), the tool returned a generic "Failed to read memory file" with no absolute path or username (permissions restored).
+- §9, verified: 1.4.0 (org block framed as untrusted data); 1.5.0 (stdio handshake: 22 tools, prompts `memory-workflow` / `extract-session-learnings`, resources `aide-memoire-ai://index` and `sync-status` plus the legacy `total-recall://` aliases); 1.6.1 (`origin/release` has no `__tests__`, vitest/Stryker configs, `loadtest.ts` or `scripts/eval/`; it keeps the data file `scripts/loadtest-budget.json`); 1.8.0 (`--tools ""` at `extract-and-store-memories.sh:118`); 2.0.0 (licence `AGPL-3.0-or-later` in the three manifests, LICENSE is the AGPL text, katas and ADL under `plugins/aide-memoire-ai/architecture/`, `release` `package.json` at 3.0.0, `architecture-checks` green on `20255f3`).
+- §9, finding: `origin/release`'s `package.json` still contains dev-only `overrides`; the fix is on branch `fix/release-strip-overrides` (PR #126) and is not merged. Re-check `release` after it ships.
+- §10: the scheduled `quality-gate` run of 2026-12-21 passed, including `Full-scale benchmark (20k memories, weekly)`, the smoke benchmark and the Stryker gate (numbers not compared against the targets).
+- Not run: a real `claude plugin update`, the host matrix, 1.6.0, 1.6.8, 1.6.9 (no fresh model download observed; the 465 MB `models` folder is shared), 1.7.0 (`orgSync: "server"`), the Windows and VS Code items, and the local-install channel from a clean clone.
+
+### Previous full run: 2.1.1 (2026-12-21)
 
 Run by Claude Code from an installed 2.1.1 session. §0/§1 (update + restart) were skipped because 2.1.1 was already installed. Only the sections listed here were run; everything else is under "Not run" in the 2.0.3 entry below and was not repeated.
 
