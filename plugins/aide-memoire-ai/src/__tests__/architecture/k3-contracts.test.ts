@@ -91,7 +91,7 @@ function bootstrapMismatches(cliSrc: string, marketplaceJson: string): string[] 
   const { marketplace } = bootstrapNames(cliSrc);
   if (marketplace !== mk.name) problems.push(`marketplace name: bootstrap says ${marketplace}, marketplace.json says ${mk.name}`);
   if (!mk.plugins.some(p => p.name === 'aide-memoire-ai')) problems.push('marketplace.json has no plugin named aide-memoire-ai');
-  if (!mk.plugins.every(p => p.source.ref === 'release' || p.source.ref === 'release-2.x')) problems.push('a plugin source is not pinned to the release ref or the frozen release-2.x ref');
+  if (!mk.plugins.every(p => p.source.ref === 'release')) problems.push('a plugin source is not pinned to the release ref');
   return problems;
 }
 const CLI = "export const MARKETPLACE_NAME = 'my-claude-plugins';\nexport const PLUGIN_ID = `aide-memoire-ai@${MARKETPLACE_NAME}`;\n";
@@ -108,7 +108,7 @@ describe('[TR-C11] bootstrap and marketplace names are append-only', () => {
   });
   it('[TR-C11] known-fail: a renamed plugin or a moved ref is reported', () => {
     expect(bootstrapMismatches(CLI, MK('my-claude-plugins', 'release', 'tr'))).toEqual(['marketplace.json has no plugin named aide-memoire-ai']);
-    expect(bootstrapMismatches(CLI, MK('my-claude-plugins', 'main'))).toEqual(['a plugin source is not pinned to the release ref or the frozen release-2.x ref']);
+    expect(bootstrapMismatches(CLI, MK('my-claude-plugins', 'main'))).toEqual(['a plugin source is not pinned to the release ref']);
   });
   it('[TR-C11] known-pass: the real bootstrap and the real marketplace agree', () => {
     const cli = fs.readFileSync(path.join(REPO, 'bin/cli.mjs'), 'utf8');
