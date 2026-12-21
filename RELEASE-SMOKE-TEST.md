@@ -96,6 +96,7 @@ Run this after every release, not just hardening ones.
 - [ ] (2.0.0) Licence: `package.json`, `plugins/aide-memoire-ai/package.json` and the installed plugin's `.claude-plugin/plugin.json` declare `AGPL-3.0-or-later`, and `LICENSE` is the GNU AGPL v3 text (not MIT). The npm page of `@adrian-balaban/aide-memoire-ai` shows the same licence, and the `v2.0.0` release notes say that earlier versions remain MIT
 - [ ] (2.0.0) The `release` branch `plugins/aide-memoire-ai/package.json` is at version 2.0.0; `architecture-checks` (`.github/workflows/architecture-checks.yml`) is green on the release SHA, since it gates the release
 - [ ] (2.0.0) The architecture katas and ADL files live under `plugins/aide-memoire-ai/architecture/` (also on `release`); `tools/list` still shows 22 tools
+- [ ] (3.0.0) Legacy resource aliases: a stdio handshake lists `total-recall://index` and `total-recall://sync-status` next to the `aide-memoire-ai://` pair, and reading the old URI returns the same text as the new one. They are 3.x only (`// remove in 4.0` in `server.ts`); when 4.0 drops them, delete this item
 
 ## 10. Full-scale benchmark (release gate — WP-1)
 
