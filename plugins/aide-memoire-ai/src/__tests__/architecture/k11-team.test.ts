@@ -117,8 +117,8 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=k', '-c', 'user.email=k@k', '-c', 'commit.gpgsign=false', ...args], { cwd, env: GIT_ENV, encoding: 'utf8' });
 const EVIDENCE = /__tests__\/|REVIEW\.md|GOVERNANCE\.md|BACKLOG\.md/;
 
-function adlCommitsWithoutEvidence(repo: string, adlDir: string): string[] {
-  const shas = git(repo, 'log', '--format=%H', '--', adlDir).split('\n').filter(Boolean);
+function adlCommitsWithoutEvidence(repo: string, ...adlDirs: string[]): string[] {
+  const shas = git(repo, 'log', '--format=%H', '--', ...adlDirs).split('\n').filter(Boolean);
   return shas
     .filter(sha => !git(repo, 'show', '--name-only', '--format=', '-m', '--first-parent', sha).split('\n').some(f => EVIDENCE.test(f)))
     .map(sha => git(repo, 'log', '-1', '--format=%s', sha).trim());
@@ -152,8 +152,10 @@ describe('[K11-03] a commit that changes an ADL file carries its evidence', () =
     expect(adlCommitsWithoutEvidence(repo, 'architecture/adl')).toEqual([]);
   });
   it.skipIf(isShallow())('[K11-03] on the real history the only ADL commit without evidence is the early docs one (pinned)', () => {
+    // The plugin dir was plugins/total-recall before the 3.0 rename; git log does not follow a
+    // directory rename, so the history before it is read under its old path.
     const dir = 'plugins/aide-memoire-ai/architecture/adl';
-    expect(adlCommitsWithoutEvidence(REPO, dir)).toEqual(
+    expect(adlCommitsWithoutEvidence(REPO, dir, 'plugins/total-recall/architecture/adl')).toEqual(
       ['docs: add descriptive architecture-style ADL and loadtest targets (PR 3 of ADL expansion) (#9)']);
   });
 });
