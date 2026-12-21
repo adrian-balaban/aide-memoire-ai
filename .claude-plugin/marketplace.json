@@ -20,21 +20,6 @@
         "ref": "release"
       },
       "homepage": "https://github.com/adrian-balaban/aide-memoire-ai/tree/main/plugins/aide-memoire-ai"
-    },
-    {
-      "name": "total-recall",
-      "description": "Renamed to aide-memoire-ai: install aide-memoire-ai@my-claude-plugins",
-      "author": {
-        "name": "Adrian Balaban"
-      },
-      "category": "productivity",
-      "source": {
-        "source": "git-subdir",
-        "url": "https://github.com/adrian-balaban/aide-memoire-ai.git",
-        "path": "plugins/aide-memoire-ai",
-        "ref": "release-2.x"
-      },
-      "homepage": "https://github.com/adrian-balaban/aide-memoire-ai/tree/main/plugins/aide-memoire-ai"
     }
   ]
 }
