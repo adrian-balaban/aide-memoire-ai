@@ -173,7 +173,7 @@ describe('main', () => {
     assert.equal(main(['--version'], h.deps), 0);
     assert.deepEqual(h.calls, []);
     assert.equal(h.out.at(-1), '9.9.9');
-    assert.match(h.out[0], /Usage: npx @adrian-balaban\/aide-memoire-ai/);
+    assert.match(h.out[0], /Usage: \.\/install\.sh/);
   });
 
   it('already installed: skips the marketplace and runs install.sh of the newest version with the flags', () => {

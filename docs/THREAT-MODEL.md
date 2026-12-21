@@ -12,7 +12,7 @@ A first threat model, written against aide-memoire-ai 1.8.x from the code and th
 | Team memories | `~/.aide-memoire-ai/org/org-vault/`, mirrored in the team git repo | Read by every teammate's model |
 | The model's behaviour | The session context | Text that reaches it can steer it |
 | The user's credentials | git credentials, `gh` login, the Claude Code login | Used by sync and by the nested `claude -p` |
-| The shipped code | the `release` branch, the npm launcher | What users run on their machine |
+| The shipped code | the `release` branch | What users run on their machine |
 
 ## 2. Who and what is trusted
 
@@ -22,7 +22,7 @@ A first threat model, written against aide-memoire-ai 1.8.x from the code and th
 | The model provider | Sees whatever the assistant reads, including injected memories and the end of the session transcript | Same as any chat; see SECURITY.md |
 | Teammates with push access to the org repo | **Can write text into every teammate's model context** | The central risk; there is no review |
 | Web pages, tool output, files the assistant reads | **Untrusted** | They end up in the transcript that automatic capture reads |
-| GitHub, npm, Hugging Face | Trusted for delivery | Unsigned commits and tags today; see [PLAN-SIGNED-RELEASES.md](../backlog-and-plans/PLAN-SIGNED-RELEASES.md) |
+| GitHub, npm (dependencies only), Hugging Face | Trusted for delivery | Unsigned commits and tags today; see [PLAN-SIGNED-RELEASES.md](../backlog-and-plans/PLAN-SIGNED-RELEASES.md) |
 
 Trust boundaries: (a) the org repo ↔ the local org vault; (b) the session transcript ↔ the capture step; (c) the MCP server ↔ the host (stdio); (d) the release branch ↔ the user's machine.
 
@@ -66,9 +66,9 @@ Each row gives the attacker's goal, how it can happen, what stops it today, and 
 | # | Path | Mitigation today | Residual risk |
 |---|---|---|---|
 | T17 | A tampered `release` branch or bundle. | Built only by CI after the gate (audit, typecheck, tests, mutation); `dist/` is never committed by hand. | Commits, tags and the bundle are **unsigned**; what you trust is this repository and GitHub Actions ([PLAN-SIGNED-RELEASES.md](../backlog-and-plans/PLAN-SIGNED-RELEASES.md)). |
-| T18 | A tampered npm package. | The npm package holds only the launcher and no plugin code (a guard fails the publish otherwise); published from CI with provenance. | The launcher runs `claude plugin install` and then the installed plugin's `install.sh`, so it is as trustworthy as T17. Provenance for `dist/` does not exist yet. |
+| T18 | A tampered npm package. | Retired in 3.0.0: no launcher is published to npm. | The 2.x `@adrian-balaban/total-recall` package stays on npm, unmaintained. |
 | T19 | A malicious dependency. | `npm audit --audit-level=critical --omit=dev` is in the gate; the required runtime dependencies are two (`@modelcontextprotocol/sdk`, `zod`); the frontmatter parser is written in-house, so there is no YAML library to attack. | The optional vector stack (`@huggingface/transformers`, `sqlite-vec`, `better-sqlite3`) is installed with `npm install` at setup, and the embedding model is downloaded from Hugging Face on first use. |
-| T20 | A name collision: another plugin called `aide-memoire-ai`. | Documented; install uses the full ID; the npx launcher stops on a foreign install unless `--force`. | The unscoped npm package `aide-memoire-ai` is an unrelated tool. |
+| T20 | A name collision: another plugin called `aide-memoire-ai`. | Documented; install uses the full ID; the launcher (`./install.sh`) stops on a foreign install unless `--force`. | — |
 
 ## 4. What the project does not defend against
 
@@ -92,7 +92,6 @@ Review this page whenever a feature adds a new way for text to reach the model, 
 ## Additions since 1.8.x
 
 - **Org index framing (T1).** Since 1.10.0, `defuseOrgTags` neutralises the framing delimiter inside teammate-written titles and tags, in both the SessionStart hook and the `aide-memoire-ai://index` resource (V2 in VULNERABILITIES.md).
-- **npx launcher.** `npx @adrian-balaban/aide-memoire-ai` runs `claude plugin install` and then the installed plugin's `install.sh`. Its npm provenance covers only the launcher; the plugin comes from the unsigned `release` branch (V6).
 - **Local-clone channel.** `./install.sh` from a clone builds and installs that clone, including uncommitted changes, with no CI gate in between (SECURITY.md, "Other data flows").
 - **Server-mode org sync.** With `orgSync: "server"` the MCP server starts `hooks/scripts/sync-org-memory.sh` with the user's git credentials; the same privacy filter and lock apply.
 - **Session-end capture.** The capture run also happens at session end; `TR_SESSION_END_EXTRACT=0` switches that part off, the PreCompact part cannot be switched off (V4).

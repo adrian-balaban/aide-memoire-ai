@@ -23,7 +23,7 @@ export const LEGACY_PLUGIN_IDS = ['total-recall@my-claude-plugins', 'total-recal
 
 const USAGE = `aide-memoire-ai — install the aide-memoire-ai memory plugin (Claude Code, Gemini, VS Code)
 
-Usage: npx @adrian-balaban/aide-memoire-ai [options]
+Usage: ./install.sh [options]   (from a clone; also: node bin/cli.mjs)
 
 Adds the marketplace, installs ${PLUGIN_ID}, then runs the plugin's install.sh.
 Every option below is passed to install.sh as is.
