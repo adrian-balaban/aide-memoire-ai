@@ -187,13 +187,28 @@ function copyDirRecursive(srcDir, destDir, fsImpl) {
 }
 
 /**
- * Stages a clean "local release" at ~/.aide-memoire-ai/local-marketplace: a directory marketplace
+ * The data dir, by the plugin's own rule (scripts/data-dir.mjs in the clone, run as a separate
+ * process: the npm package ships no plugin code). It also moves a 2.x ~/.total-recall first, so
+ * staging into ~/.aide-memoire-ai never creates the new dir before that move (which would turn
+ * the upgrade into a two-directory conflict). Falls back to ~/.aide-memoire-ai.
+ */
+export function resolveLocalDataDir({ pluginDir, home, run }) {
+  try {
+    const r = run(process.execPath, [path.join(pluginDir, 'scripts', 'data-dir.mjs'), '--resolve'], { capture: true });
+    const dir = r.status === 0 && typeof r.stdout === 'string' ? r.stdout.split('\n')[0].trim() : '';
+    if (dir && path.isAbsolute(dir)) return dir;
+  } catch { /* fall back */ }
+  return path.join(home, '.aide-memoire-ai');
+}
+
+/**
+ * Stages a clean "local release" at <data dir>/local-marketplace: a directory marketplace
  * (.claude-plugin/marketplace.json naming LOCAL_MARKETPLACE_NAME, source "./plugins/aide-memoire-ai")
  * plus plugins/aide-memoire-ai/ (tracked+untracked-not-ignored files, plus dist/, never node_modules).
  * Atomic via a sibling temp dir + rename. Returns { stagingDir, pluginStageDir, fingerprint, changed }.
  */
-export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha }) {
-  const stagingDir = path.join(home, '.aide-memoire-ai', 'local-marketplace');
+export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha, dataDir = path.join(home, '.aide-memoire-ai') }) {
+  const stagingDir = path.join(dataDir, 'local-marketplace');
   const buildMetaFile = path.join(stagingDir, '.local-build.json');
 
   const files = listStagingFiles({ pluginDir, run, fsImpl });
@@ -290,7 +305,7 @@ export function installLocal(forward, own, deps = {}) {
 
   let staged;
   try {
-    staged = stageLocalRelease({ pluginDir, home, run, fsImpl, gitSha });
+    staged = stageLocalRelease({ pluginDir, home, run, fsImpl, gitSha, dataDir: resolveLocalDataDir({ pluginDir, home, run }) });
   } catch (e) {
     err(`aide-memoire-ai: ${e.message}`);
     return 1;
