@@ -123,6 +123,12 @@ jobs:
             plugins/aide-memoire-ai/stryker.conf.json \
             plugins/aide-memoire-ai/scripts/loadtest.ts \
             plugins/aide-memoire-ai/scripts/eval
+          # Drop `overrides` from the published package.json: they only pin dev-tool
+          # transitives (stryker, archunit), and `claude plugin install` refuses to
+          # install a plugin's packages when package.json sets overrides.
+          jq 'del(.overrides)' plugins/aide-memoire-ai/package.json > "$RUNNER_TEMP/pkg.json"
+          mv "$RUNNER_TEMP/pkg.json" plugins/aide-memoire-ai/package.json
+          git add plugins/aide-memoire-ai/package.json
           # -f overrides the .gitignore entry that keeps dist/ off main.
           git add -f plugins/aide-memoire-ai/dist
           git commit -m "build: dist for v$VERSION ($SHA)"
