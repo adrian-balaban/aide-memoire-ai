@@ -302,3 +302,12 @@ npm install --no-save --omit=dev @huggingface/transformers better-sqlite3 sqlite
 The model cache is shared, so the model is not downloaded again.
 
 (With deps properly installed, `get_stats` reports `vector.enabled: true` from a fresh session — vector search defaults to on.)
+
+## 🚛 Upgrading from total-recall 2.x
+
+If you were running the 2.x `total-recall` plugin, upgrading to aide-memoire-ai 3.0.0 is a four-step process:
+
+1. **Install the new plugin:** `claude plugin install aide-memoire-ai@my-claude-plugins`
+2. **Uninstall the old one:** `claude plugin uninstall total-recall@my-claude-plugins`
+3. **Your data moves by itself:** on first use after the upgrade, `~/.total-recall` is renamed to `~/.aide-memoire-ai` and the old path is left as a symlink, so absolute `personalVault` / `orgVault` paths in `config.json` keep resolving. Nothing is deleted.
+4. **Update CLAUDE.md / GEMINI.md and permission allowlists:** change the tool prefix from `mcp__plugin_total-recall_total-recall__*` to `mcp__plugin_aide-memoire-ai_aide-memoire-ai__*`.

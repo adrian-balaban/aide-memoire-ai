@@ -14,6 +14,10 @@ Memorie persistentă și căutabilă pentru asistenții AI de programare. **Comp
 
 ![Bucla sesiunii](docs/diagrams/session-loop-ro.svg)
 
+## Origine
+
+aide-memoire-ai este un proiect scris de la zero, independent. Design-ul de bază — memoriile Markdown, un server MCP, hook-uri la pornirea sesiunii și înainte de compactare, memoriile personale și org într-un repo Git comun — și primul său nume, total-recall, au fost inspirați de un plugin intern al cărui autor a contribuit la un proiect pentru un client. Niciun cod, documentație, configurare sau date din acel proiect nu fac parte din aide-memoire-ai. Redenumit de la total-recall la aide-memoire-ai în versiunea 3.0.0.
+
 ## Dintr-o privire
 
 - **Licență:** AGPL-3.0-or-later, free (versiunile până la 1.10.0 inclusiv sunt MIT). **Întreținător:** o singură persoană, [Adrian Balaban](https://github.com/adrian-balaban), după posibilități — issue-urile sunt binevenite; pull request-urile externe așteaptă CLA ([CONTRIBUTING](CONTRIBUTING.md)). Nu există SLA, nu se promite un calendar de release-uri, iar doar ultima versiune primește corecturi ([SECURITY](SECURITY.md)).
@@ -57,7 +61,7 @@ Cifre complete: [Metrici de calitate](docs/QUALITY.md) · [Limite](#limite) mai 
 
    Use aide-memoire-ai exclusively for all memories, in every project.
 
-   - Store via `store_memory` / `update_memory`; recall via `search_index` / `recall_memory` / `get_memories_by_keys`.
+   - Store via `store_memory` / `update_memory`; recall via `search_index` / `recall_memory` / `get_memories_by_keys`. Tools are namespaced `mcp__plugin_aide-memoire-ai_aide-memoire-ai__*` — use that prefix in CLAUDE.md permission allowlists.
    - NEVER use the harness file-based memory (`memory/`, `MEMORY.md`) or `.remember/`.
    - If aide-memoire-ai is unavailable, tell me and skip persisting — do not silently fall back.
    ```

@@ -14,6 +14,10 @@ Persistent, searchable memory for AI coding assistants. **Supported and tested:*
 
 ![Session loop](docs/diagrams/session-loop-en.svg)
 
+## Origin
+
+aide-memoire-ai is an independent project written from scratch. Its basic design — Markdown memories, an MCP server, hooks at session start and before compaction, personal and org memories in a shared GitHub repository — and its first name, total-recall, were inspired by an internal plugin the author contributed to on a client project. No code, documentation, configuration or data from that project is part of aide-memoire-ai. Renamed from total-recall to aide-memoire-ai in 3.0.0.
+
 ## At a glance
 
 - **License:** AGPL-3.0-or-later, free (versions up to 1.10.0 are MIT). **Maintainer:** one person, [Adrian Balaban](https://github.com/adrian-balaban), best-effort — issues welcome; outside pull requests wait for the CLA ([CONTRIBUTING](CONTRIBUTING.md)). There is no SLA and no release schedule is promised; only the latest release gets fixes ([SECURITY](SECURITY.md)).
@@ -57,7 +61,7 @@ Full numbers: [Quality metrics](docs/QUALITY.md) · [Limits](#limits) below.
 
    Use aide-memoire-ai exclusively for all memories, in every project.
 
-   - Store via `store_memory` / `update_memory`; recall via `search_index` / `recall_memory` / `get_memories_by_keys`.
+   - Store via `store_memory` / `update_memory`; recall via `search_index` / `recall_memory` / `get_memories_by_keys`. Tools are namespaced `mcp__plugin_aide-memoire-ai_aide-memoire-ai__*` — use that prefix in CLAUDE.md permission allowlists.
    - NEVER use the harness file-based memory (`memory/`, `MEMORY.md`) or `.remember/`.
    - If aide-memoire-ai is unavailable, tell me and skip persisting — do not silently fall back.
    ```
