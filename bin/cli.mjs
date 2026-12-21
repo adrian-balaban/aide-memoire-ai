@@ -17,6 +17,9 @@ export const PLUGIN_ID = `aide-memoire-ai@${MARKETPLACE_NAME}`;
 export const LOCAL_MARKETPLACE_NAME = 'aide-memoire-ai-local';
 export const LOCAL_PLUGIN_ID = `aide-memoire-ai@${LOCAL_MARKETPLACE_NAME}`;
 export const EX_UNAVAILABLE = 69;
+// 3.0 rename: the 2.x plugin ids. Not 'foreign' (a different name); reported after the
+// install so the user removes the old plugin. Remove in 4.0.
+export const LEGACY_PLUGIN_IDS = ['total-recall@my-claude-plugins', 'total-recall@total-recall-local'];
 
 const USAGE = `aide-memoire-ai — install the aide-memoire-ai memory plugin (Claude Code, Gemini, VS Code)
 
@@ -174,6 +177,17 @@ export function installState(home, fsImpl = fs) {
   return 'none';
 }
 
+/** The 2.x plugin ids still installed (from installed_plugins.json). */
+export function legacyInstalls(home, fsImpl = fs) {
+  const plugins = readInstalledPlugins(home, fsImpl);
+  return LEGACY_PLUGIN_IDS.filter((id) => Array.isArray(plugins[id]) && plugins[id].length > 0);
+}
+
+export function legacyNotice(ids) {
+  return ids.map((id) => `total-recall is now aide-memoire-ai: remove the old plugin with \`claude plugin uninstall ${id}\`. ` +
+    'Your memories move to ~/.aide-memoire-ai by themselves (the old path stays as a symlink).');
+}
+
 /** The whole flow. All side effects come in through `deps`, so tests spawn nothing. */
 export function main(argv, deps = {}) {
   const {
@@ -248,6 +262,7 @@ export function main(argv, deps = {}) {
   }
 
   const r = run(bash, [path.join(dir, ver, 'install.sh'), ...forward], { inherit: true });
+  for (const line of legacyNotice(legacyInstalls(home, fsImpl))) out(line);
   return r.status ?? 1;
 }
 

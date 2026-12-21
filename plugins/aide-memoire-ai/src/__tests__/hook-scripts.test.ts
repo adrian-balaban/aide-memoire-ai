@@ -1204,3 +1204,56 @@ describe.skipIf(!OK)('data-dir migration from the hooks (3.0 rename)', () => {
     }
   });
 });
+
+// M3 (3.0 rename): install.sh on a machine set up by 2.x — moves the data dir before creating
+// vaults, drops the old user-scope MCP server, re-points a 2.x status line and names the old
+// Gemini extension. One run, against a stubbed `claude` that logs its arguments.
+describe.skipIf(!OK)('install.sh on a 2.x machine (3.0 rename)', () => {
+  const INSTALL_SCRIPT = path.join(REPO_ROOT, 'install.sh');
+  it('migrates ~/.total-recall, removes the total-recall MCP server, updates the status line, flags the Gemini extension', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'am-install-legacy-'));
+    const binDir = path.join(home, 'bin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const log = path.join(home, 'claude.log');
+    fs.writeFileSync(path.join(binDir, 'claude'), [
+      '#!/usr/bin/env bash',
+      `echo "$*" >> "${log}"`,
+      'if [ "$1" = "mcp" ] && [ "$2" = "get" ] && [ "$3" = "total-recall" ]; then exit 0; fi',
+      'if [ "$1" = "mcp" ] && [ "$2" = "get" ]; then exit 1; fi',
+      'exit 0',
+    ].join('\n'));
+    fs.chmodSync(path.join(binDir, 'claude'), 0o755);
+    fs.mkdirSync(path.join(home, '.total-recall', 'personal-vault', 'decisions'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.total-recall', 'personal-vault', 'decisions', 'a.md'), '# a\n');
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.claude', 'settings.json'),
+      JSON.stringify({ statusLine: { type: 'command', command: path.join(home, '.claude', 'total-recall-statusline.sh') } }));
+    fs.mkdirSync(path.join(home, '.gemini', 'extensions', 'total-recall'), { recursive: true });
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, PATH: binDir + ':' + (process.env.PATH ?? '') };
+    delete env.AIDE_MEMOIRE_AI_DIR;
+    delete env.TOTAL_RECALL_DIR;
+    try {
+      const r = spawnSync('bash', [INSTALL_SCRIPT, '--plugin-root', REPO_ROOT, '-y', '--no-vector', '--statusline'], {
+        encoding: 'utf8', stdio: 'pipe', env,
+      });
+      const out = r.stdout + r.stderr;
+      expect(r.status).toBe(0);
+      // Data dir moved before Step 2 created anything (otherwise: a two-directory conflict).
+      expect(out).toContain('Moved ~/.total-recall to ~/.aide-memoire-ai');
+      expect(out).not.toContain('Both ~/.total-recall and ~/.aide-memoire-ai hold data');
+      expect(fs.lstatSync(path.join(home, '.total-recall')).isSymbolicLink()).toBe(true);
+      expect(fs.existsSync(path.join(home, '.aide-memoire-ai', 'personal-vault', 'decisions', 'a.md'))).toBe(true);
+      // The old user-scope server is removed, scoped.
+      expect(fs.readFileSync(log, 'utf8')).toContain('mcp remove total-recall -s user');
+      expect(out).toContain("Removed the 2.x user-scope MCP registration 'total-recall'");
+      // The 2.x status line is replaced by the new launcher; the old file is left alone.
+      const settings = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8'));
+      expect(settings.statusLine.command).toBe(path.join(home, '.claude', 'aide-memoire-ai-statusline.sh'));
+      // The old Gemini extension is named, not deleted.
+      expect(out).toContain('~/.gemini/extensions/total-recall');
+      expect(fs.existsSync(path.join(home, '.gemini', 'extensions', 'total-recall'))).toBe(true);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }, 60000);
+});

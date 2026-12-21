@@ -444,6 +444,15 @@ fi
 # Step 3 — Register MCP server
 # --------------------------------------------------------------------------
 step "Step 3 — Register MCP server"
+# 3.0 rename: 2.x registered a user-scope server named `total-recall`; left in place it
+# would start the old plugin's server next to this one. User scope only, never unscoped.
+if command -v claude >/dev/null 2>&1 && claude_mcp get total-recall >/dev/null 2>&1; then
+  if claude_mcp remove total-recall -s user >/dev/null 2>&1; then
+    ok "Removed the 2.x user-scope MCP registration 'total-recall' (renamed to aide-memoire-ai)."
+  else
+    warn "An MCP server 'total-recall' is still registered (not in user scope). Remove it with: claude mcp remove total-recall -s <scope>"
+  fi
+fi
 if ! command -v claude >/dev/null 2>&1; then
   warn "'claude' CLI unavailable — skipping MCP registration."
   note "MCP registration skipped (no claude CLI)."
@@ -561,7 +570,8 @@ const path = require('path');
 const [, , settingsPath, launcher] = process.argv;
 let s = {};
 try { s = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch (_) {}
-if (s.statusLine && s.statusLine.command) {
+// A 2.x launcher (~/.claude/total-recall-statusline.sh) is ours to replace; any other is the user's.
+if (s.statusLine && s.statusLine.command && !/total-recall-statusline\.sh$/.test(s.statusLine.command)) {
   console.log('SKIP: a statusLine is already configured in settings.json.');
   process.exit(0);
 }
@@ -741,6 +751,11 @@ fi
 # Runs after Step 7 so the copy agy makes includes the vector dependencies.
 # --------------------------------------------------------------------------
 step "Step 7b — Gemini CLI extension (optional)"
+# 3.0 rename: a 2.x extension would load the old plugin next to this one.
+if [ -d "$HOME/.gemini/extensions/total-recall" ]; then
+  warn "The 2.x Gemini extension is still installed at ~/.gemini/extensions/total-recall."
+  info "  Remove it with agy's uninstall command for 'total-recall', or: rm -rf ~/.gemini/extensions/total-recall"
+fi
 if [ "$GEMINI" -ne 1 ]; then
   ok "Gemini extension skipped. (Pass --gemini to install as a Gemini CLI extension.)"
 elif ! command -v agy >/dev/null 2>&1; then

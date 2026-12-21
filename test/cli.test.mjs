@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   parseArgs, compareVersions, newestVersionDir, claudeCandidates, resolveClaude, resolveBash,
   installState, readInstalledPlugin, main, PLUGIN_ID, LOCAL_PLUGIN_ID, EX_UNAVAILABLE,
+  legacyInstalls, LEGACY_PLUGIN_IDS,
 } from '../bin/cli.mjs';
 
 // A fake file system: a Set of paths that "exist"; directories list their children. Files whose
@@ -247,5 +248,30 @@ describe('main', () => {
     const h = harness();
     h.deps.run = (cmd) => ({ status: cmd === 'bash' ? 3 : 0 });
     assert.equal(main([], h.deps), 3);
+  });
+});
+
+describe('2.x total-recall install (3.0 rename)', () => {
+  const fx = (entries, extra = []) => fakeFs([installedPluginsPath, ...extra], { [installedPluginsPath]: installedPluginsFile(entries) });
+
+  it('finds the old plugin ids and does not call them foreign', () => {
+    const fsImpl = fx({ 'total-recall@my-claude-plugins': '/cache/old', 'total-recall@total-recall-local': '/cache/loc' });
+    assert.deepEqual(legacyInstalls(HOME, fsImpl), LEGACY_PLUGIN_IDS);
+    assert.equal(installState(HOME, fsImpl), 'none');
+    assert.deepEqual(legacyInstalls(HOME, fx({ [PLUGIN_ID]: '/cache/a' })), []);
+  });
+
+  it('main: installs aide-memoire-ai, then tells the user to uninstall the old plugin', () => {
+    const fsImpl = fx(
+      { [PLUGIN_ID]: '/cache/a', 'total-recall@my-claude-plugins': '/cache/old' },
+      [cache('my-claude-plugins/aide-memoire-ai/3.0.0/install.sh')],
+    );
+    const out = [];
+    const deps = {
+      run: () => ({ status: 0 }), out: (s) => out.push(s), err: () => {},
+      home: HOME, fsImpl, platform: 'linux', nodeVersion: '20.1.0', version: '9.9.9',
+    };
+    assert.equal(main([], deps), 0);
+    assert.match(out.at(-1), /claude plugin uninstall total-recall@my-claude-plugins/);
   });
 });
