@@ -3,7 +3,7 @@
 [← README](README.md) · [🇷🇴 Română](README-ro.md) · [SECURITY.md](SECURITY.md) (how to report) · [Threat model](docs/THREAT-MODEL.md)
 
 Concrete, reproducible weaknesses found by reading and exercising the code of
-total-recall 1.9.x. Re-verified on 2.0.1 (2026-12-01) with the checks in PLAN-2.0.x-AUDIT-AND-TEST-REFRESH.md Phase 5. This page is the **findings** list: each entry has a trigger, a
+aide-memoire-ai 1.9.x. Re-verified on 2.0.1 (2026-12-01) with the checks in PLAN-2.0.x-AUDIT-AND-TEST-REFRESH.md Phase 5. This page is the **findings** list: each entry has a trigger, a
 measured or demonstrated effect, and the state of the fix. The [threat model](docs/THREAT-MODEL.md)
 is the systematic companion — it enumerates every path text can take to the model;
 this page records what was actually shown to break.
@@ -12,7 +12,7 @@ Found by code audit, not by a penetration test or an external review. Absence fr
 this page is not evidence of absence.
 
 **Reporting:** do not open a public issue — use
-[private vulnerability reporting](https://github.com/adrian-balaban/total-recall/security/advisories/new).
+[private vulnerability reporting](https://github.com/adrian-balaban/aide-memoire-ai/security/advisories/new).
 
 ## Summary
 
@@ -65,7 +65,7 @@ large one costs seconds.
 Reproduce:
 
 ```bash
-cd plugins/total-recall
+cd plugins/aide-memoire-ai
 npx tsx -e "
 import {orgSpecIssue} from './src/spec/org-guard.ts';
 const payload='x'.repeat(50000)+'@'+'y'.repeat(50000);
@@ -150,7 +150,7 @@ delimiter the model is told to trust, so exactly one real closing tag is ever em
 — the one the framing itself writes.
 
 It is applied in **both** framing implementations, which had to stay byte-identical:
-`frameOrgIndex` in `src/host-context.ts` (the `total-recall://index` resource, for
+`frameOrgIndex` in `src/host-context.ts` (the `aide-memoire-ai://index` resource, for
 hookless hosts) and `hooks/scripts/frame-org-index.mjs` (the SessionStart hook). The
 defuse runs *after* the `titles`-mode rewrite, which slices the line apart and would
 otherwise let a tag be reassembled from the pieces. `host-context.test.ts` spawns the

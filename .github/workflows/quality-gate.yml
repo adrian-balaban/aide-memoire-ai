@@ -35,14 +35,14 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       # Install optional native deps too — Stryker runs the real vitest suite,
       # which exercises better-sqlite3 + sqlite-vec + @huggingface/transformers.
       # npm skips a failed optional dependency without an error (seen on PR #73
@@ -122,14 +122,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       - run: npm ci
       - name: Force the TF-IDF path (move the optional embedder aside, TR-R3)
         # npm drops the optional embedder subtree silently when onnxruntime-node's install script
@@ -162,14 +162,14 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       - run: npm ci
       - name: Force the TF-IDF path (move the optional embedder aside, TR-R3)
         # npm drops the optional embedder subtree silently when onnxruntime-node's install script
@@ -205,17 +205,17 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       - run: npm ci --ignore-scripts
       - name: Check production dependency licenses
         run: |
           npx --no-install license-checker --production \
             --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;LGPL-3.0-or-later" \
-            --excludePackages "total-recall@$(node -p 'require("./package.json").version')"
+            --excludePackages "aide-memoire-ai@$(node -p 'require("./package.json").version')"

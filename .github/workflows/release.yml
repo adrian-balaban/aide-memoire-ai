@@ -2,7 +2,7 @@
 # local release gate.
 #
 # Distribution model (all three constraints held together):
-#   * `plugins/total-recall/dist/` is gitignored on `main`, so no build artifact
+#   * `plugins/aide-memoire-ai/dist/` is gitignored on `main`, so no build artifact
 #     is ever committed by hand.
 #   * The plugin is distributed ONLY through the marketplace, which fetches a
 #     git tree via `git-subdir` — so that tree must already contain `dist/`.
@@ -34,7 +34,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write   # npm trusted publishing (provenance), no stored token
 
 jobs:
   release:
@@ -67,17 +66,17 @@ jobs:
 
       - name: Read plugin version
         id: v
-        run: echo "version=$(jq -r .version plugins/total-recall/package.json)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r .version plugins/aide-memoire-ai/package.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
 
       # This build IS the distribution: dist/ exists nowhere in git until here.
       - name: Build plugin
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
         run: |
           npm ci
           npm run build
@@ -115,17 +114,17 @@ jobs:
           # run); consumers install a plugin and have no use for our CI config.
           git rm -r -q --ignore-unmatch -- \
             .github/workflows \
-            plugins/total-recall/src/__tests__ \
-            plugins/total-recall/vitest.config.ts \
-            plugins/total-recall/vitest.integration.config.ts \
-            plugins/total-recall/vitest.stryker.config.ts \
-            plugins/total-recall/vitest.katas.config.ts \
-            plugins/total-recall/architecture/katas \
-            plugins/total-recall/stryker.conf.json \
-            plugins/total-recall/scripts/loadtest.ts \
-            plugins/total-recall/scripts/eval
+            plugins/aide-memoire-ai/src/__tests__ \
+            plugins/aide-memoire-ai/vitest.config.ts \
+            plugins/aide-memoire-ai/vitest.integration.config.ts \
+            plugins/aide-memoire-ai/vitest.stryker.config.ts \
+            plugins/aide-memoire-ai/vitest.katas.config.ts \
+            plugins/aide-memoire-ai/architecture/katas \
+            plugins/aide-memoire-ai/stryker.conf.json \
+            plugins/aide-memoire-ai/scripts/loadtest.ts \
+            plugins/aide-memoire-ai/scripts/eval
           # -f overrides the .gitignore entry that keeps dist/ off main.
-          git add -f plugins/total-recall/dist
+          git add -f plugins/aide-memoire-ai/dist
           git commit -m "build: dist for v$VERSION ($SHA)"
           git push --force origin release
 
@@ -163,25 +162,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          DIFF=$(npm --prefix plugins/total-recall run --silent metrics -- --diff || true)
+          DIFF=$(npm --prefix plugins/aide-memoire-ai run --silent metrics -- --diff || true)
           if [ -n "$DIFF" ]; then
             { gh release view "v$VERSION" --json body --jq .body; printf '\n\n## Metrics vs the previous snapshot\n\n%s\n' "$DIFF"; } > "$RUNNER_TEMP/notes.md"
             gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
-
-      # The npm package is only the install bootstrap (bin/cli.mjs, no plugin code; the
-      # prepublishOnly guard fails the publish if anything else would ship). It is published
-      # when the version advances, from the same validated commit, with provenance.
-      - name: Set up Node for npm publishing
-        if: steps.check.outputs.exists == 'false'
-        uses: actions/setup-node@v5
-        with:
-          # npm trusted publishing needs Node 22.14+ and npm 11.5.1+ (docs.npmjs.com/trusted-publishers).
-          node-version: '26'
-          registry-url: 'https://registry.npmjs.org'
-      - name: Use an npm that supports trusted publishing
-        if: steps.check.outputs.exists == 'false'
-        run: npm install -g npm@^11.5.1
-      - name: Publish the npx bootstrap to npm
-        if: steps.check.outputs.exists == 'false'
-        run: npm publish --access public --provenance

@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 90
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       - run: npm ci
       - run: npm run build
       - name: Coverage (writes coverage/coverage-summary.json)

@@ -4,22 +4,7 @@
 
 ## Same name, different plugins
 
-Three other projects are also called `total-recall`. Install this one by its full ID, `total-recall@my-claude-plugins`, and do not install two plugins with the same name side by side.
-
-|                       | This plugin                                      | [strvmarv/total-recall](https://github.com/strvmarv/total-recall) | [davegoldblatt/total-recall](https://github.com/davegoldblatt/total-recall) | [88plug/total-recall](https://github.com/88plug/total-recall) | [mozilla-ai/cq](https://github.com/mozilla-ai/cq) |
-| --------------------- | ------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| **Language**          | TypeScript / Node.js                             | .NET 8 + F#                                                       | Bash + Markdown                                                             | Python                                                        | Go CLI + Python SDK                                |
-| **Storage**           | Markdown + JSON index                            | SQLite / Postgres                                                 | Markdown                                                                    | SQLite index over session transcripts                         | Shared knowledge store                            |
-| **Text search**       | TF-IDF                                           | BM25                                                              | Plain file scan                                                             | SQLite FTS5                                                   | —                                                 |
-| **Vector search**     | Optional sqlite-vec                              | Local ONNX                                                        | None                                                                        | ollama embeddings (on by default)                             | —                                                 |
-| **Ranking / decay**   | Ebbinghaus decay × TF-IDF + confirm/flag signals | 4-tier hot/warm/cold                                              | None                                                                        | —                                                             | Human review + endorsements                       |
-| **Team sharing**      | Git-synced, privacy filter                       | DB connectors (Jira, Confluence)                                  | None                                                                        | None                                                          | Reviewed shared store (multiple hosts)             |
-| **Context injection** | ✅ Claude Code hooks                             | —                                                                 | —                                                                           | ✅ SessionStart signpost + per-prompt retrieval               | ❌ the agent must query                           |
-| **Built for**         | Curated local memory                             | Large team deployments                                            | Zero dependencies                                                           | Mining past sessions of many CLIs                             | Cross-agent shared learning                       |
-
-- **88plug/total-recall** mines raw session transcripts of Claude Code and nine other CLIs into a local SQLite + ollama index. This plugin stores curated, human-readable Markdown memories instead. Different problem, same name.
-- **`remember@claude-plugins-official`**, the official session-handoff plugin, writes `.remember/*.md` into every project and uses the same hooks for the same job. Run only one of the two.
-- **mozilla-ai/cq** is complementary: it shares operational lessons between agents through a reviewed store; total-recall is your own context memory in files and git. cq's endorsement signal inspired `confirm_memory`.
+This plugin was previously published as `total-recall`; it was renamed to `aide-memoire-ai` in 3.0.0. Install it by its full ID, `aide-memoire-ai@my-claude-plugins`, and do not install two plugins with the same name side by side.
 
 ## Versus general memory MCP servers
 
@@ -40,3 +25,4 @@ A plain file kept in a repository is the simplest team memory. This plugin adds 
 - **Hermann Ebbinghaus (1885)**: the forgetting curve behind retention scoring.
 - **Reciprocal Rank Fusion** (Cormack, Clarke & Buettcher, 2009): the scale-free merge (k = 60) of lexical and vector rankings.
 - **[Obsidian](https://obsidian.md/)**: knowledge as a folder of Markdown files with frontmatter.
+- **Origin**: this plugin was written from scratch as `total-recall`; its basic design (Markdown memories, an MCP server, hooks at session start and before compaction, personal and org memories in a shared GitHub repository) and its first name were inspired by an internal plugin the author contributed to on a client project. No code, documentation, configuration or data from that project is part of it. Renamed to `aide-memoire-ai` in 3.0.0.

@@ -7,7 +7,7 @@ rectangle "Session starts" as A
 rectangle "Memory index\ninjected into context" as B
 rectangle "You work" as C
 rectangle "Decisions & preferences\ncaptured automatically" as D
-database "<U+007E>/.total-recall\nPersonal Markdown vault\n(local)" as E
+database "<U+007E>/.aide-memoire-ai\nPersonal Markdown vault\n(local)" as E
 database "Team Markdown vault\n(remote Git repo, e.g. GitHub)" as R
 A --> B
 B --> C

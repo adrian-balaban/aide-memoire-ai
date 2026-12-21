@@ -19,8 +19,8 @@ function writeFile(p, content = '') {
 
 /** A minimal plugin directory: the two marker files, plus whatever extra files the test wants. */
 function makePluginDir(dir) {
-  writeFile(path.join(dir, '.claude-plugin', 'plugin.json'), '{"name":"total-recall","version":"1.0.0"}');
-  writeFile(path.join(dir, 'package.json'), '{"name":"total-recall"}');
+  writeFile(path.join(dir, '.claude-plugin', 'plugin.json'), '{"name":"aide-memoire-ai","version":"1.0.0"}');
+  writeFile(path.join(dir, 'package.json'), '{"name":"aide-memoire-ai"}');
 }
 
 function makeDist(dir) {
@@ -34,14 +34,14 @@ describe('resolveLocalPluginRoot', () => {
     assert.equal(resolveLocalPluginRoot({ given: plugin, cwd: tmp }), plugin);
   });
 
-  it('resolves a repo root to plugins/total-recall', () => {
-    const plugin = path.join(tmp, 'plugins', 'total-recall');
+  it('resolves a repo root to plugins/aide-memoire-ai', () => {
+    const plugin = path.join(tmp, 'plugins', 'aide-memoire-ai');
     makePluginDir(plugin);
     assert.equal(resolveLocalPluginRoot({ given: tmp, cwd: tmp }), plugin);
   });
 
   it('autodetects from a nested cwd by walking up', () => {
-    const plugin = path.join(tmp, 'plugins', 'total-recall');
+    const plugin = path.join(tmp, 'plugins', 'aide-memoire-ai');
     makePluginDir(plugin);
     const nested = path.join(tmp, 'a', 'b', 'c');
     fs.mkdirSync(nested, { recursive: true });
@@ -141,7 +141,7 @@ describe('stageLocalRelease', () => {
     assert.ok(!fs.existsSync(path.join(result.pluginStageDir, 'node_modules')));
     const marketplace = JSON.parse(fs.readFileSync(path.join(result.stagingDir, '.claude-plugin', 'marketplace.json'), 'utf8'));
     assert.equal(marketplace.name, LOCAL_MARKETPLACE_NAME);
-    assert.equal(marketplace.plugins[0].source, './plugins/total-recall');
+    assert.equal(marketplace.plugins[0].source, './plugins/aide-memoire-ai');
   });
 
   it('preserves the execute bit on files git marks 100755', () => {
@@ -183,7 +183,7 @@ describe('stageLocalRelease', () => {
     assert.equal(second.changed, false);
     assert.equal(second.fingerprint, first.fingerprint);
 
-    writeFile(path.join(plugin, 'package.json'), '{"name":"total-recall","version":"2.0.0"}');
+    writeFile(path.join(plugin, 'package.json'), '{"name":"aide-memoire-ai","version":"2.0.0"}');
     const third = stageLocalRelease({ pluginDir: plugin, home, run });
     assert.equal(third.changed, true);
     assert.notEqual(third.fingerprint, second.fingerprint);
@@ -239,7 +239,7 @@ describe('stageLocalRelease', () => {
     const run = () => ({ status: 1, stdout: '' });
 
     assert.throws(() => stageLocalRelease({ pluginDir: plugin, home, run }), /git.*failed|install git/);
-    assert.ok(!fs.existsSync(path.join(home, '.total-recall', 'local-marketplace')));
+    assert.ok(!fs.existsSync(path.join(home, '.aide-memoire-ai', 'local-marketplace')));
   });
 });
 
@@ -288,7 +288,7 @@ describe('installLocal with claude', () => {
       if (cmd === 'claude' && args[0] === '--version') return { status: 0 };
       if (cmd === 'claude' && args[1] === 'marketplace' && args[2] === 'add') return { status: 0 };
       if (cmd === 'claude' && args[1] === 'install') {
-        const installPath = path.join(home, '.claude', 'plugins', 'cache', LOCAL_MARKETPLACE_NAME, 'total-recall', 'new');
+        const installPath = path.join(home, '.claude', 'plugins', 'cache', LOCAL_MARKETPLACE_NAME, 'aide-memoire-ai', 'new');
         fs.mkdirSync(installPath, { recursive: true });
         writeFile(path.join(installPath, 'install.sh'), '#!/usr/bin/env bash\n');
         if (distOk) makeDist(installPath);
@@ -399,7 +399,7 @@ describe('installLocal with claude', () => {
     // A directory marketplace runs the plugin from the staging dir, not from installPath, so
     // install.sh (and its Step 7 vector deps) must target the staging dir.
     const bashCall = ctx.calls.find((c) => c[0] === 'bash');
-    const stage = path.join(ctx.home, '.total-recall', 'local-marketplace', 'plugins', 'total-recall');
+    const stage = path.join(ctx.home, '.aide-memoire-ai', 'local-marketplace', 'plugins', 'aide-memoire-ai');
     assert.deepEqual(bashCall, ['bash', path.join(stage, 'install.sh'), '--plugin-root', stage]);
   });
 
@@ -437,7 +437,7 @@ describe('installLocal with claude', () => {
       if (cmd === 'git' && args[0] === 'ls-files') return { status: 0, stdout: '.claude-plugin/plugin.json\npackage.json\n' };
       if (cmd === 'claude' && args[0] === '--version') return { status: 0 };
       if (cmd === 'claude' && args[1] === 'install') {
-        const installPath = path.join(home, '.claude', 'plugins', 'cache', LOCAL_MARKETPLACE_NAME, 'total-recall', 'v1');
+        const installPath = path.join(home, '.claude', 'plugins', 'cache', LOCAL_MARKETPLACE_NAME, 'aide-memoire-ai', 'v1');
         fs.mkdirSync(installPath, { recursive: true });
         writeFile(path.join(installPath, 'install.sh'), '#!/usr/bin/env bash\n');
         makeDist(installPath);
@@ -461,7 +461,7 @@ describe('installLocal with claude', () => {
 });
 
 describe('installLocal without claude', () => {
-  it('runs install.sh --plugin-root <staging>/plugins/total-recall', () => {
+  it('runs install.sh --plugin-root <staging>/plugins/aide-memoire-ai', () => {
     const plugin = path.join(tmp, 'plugin');
     makePluginDir(plugin);
     makeDist(plugin);
@@ -479,7 +479,7 @@ describe('installLocal without claude', () => {
     const code = installLocal([], { local: plugin }, { run, out: () => {}, err: () => {}, home, platform: 'linux', cwd: plugin });
     assert.equal(code, 0);
     const bashCall = calls.find((c) => c[0] === 'bash');
-    assert.match(bashCall.join(' '), /local-marketplace.*plugins.*total-recall.*install\.sh --plugin-root/);
+    assert.match(bashCall.join(' '), /local-marketplace.*plugins.*aide-memoire-ai.*install\.sh --plugin-root/);
   });
 });
 
@@ -504,8 +504,8 @@ describe('Windows without Git Bash', () => {
 });
 
 describe('consistency with the plugin build', () => {
-  it('DIST_ARTIFACTS matches the --outfile targets in plugins/total-recall/package.json', () => {
-    const pkgPath = new URL('../plugins/total-recall/package.json', import.meta.url);
+  it('DIST_ARTIFACTS matches the --outfile targets in plugins/aide-memoire-ai/package.json', () => {
+    const pkgPath = new URL('../plugins/aide-memoire-ai/package.json', import.meta.url);
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     const outfiles = new Set();
     for (const script of Object.values(pkg.scripts ?? {})) {

@@ -12,7 +12,7 @@ updates:
           - "*"
 
   - package-ecosystem: npm
-    directory: /plugins/total-recall
+    directory: /plugins/aide-memoire-ai
     schedule:
       interval: weekly
     # Version updates are on so vulnerability fixes can be grouped into one PR.

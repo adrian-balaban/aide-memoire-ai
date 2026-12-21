@@ -1,6 +1,6 @@
 # 📐 Spec-driven work and architecture as code (ADL)
 
-Total Recall can tie memories to a spec, and, when a project keeps its architecture in ADL files (plain-text pseudocode that names the components and states the rules between them, see [ADL in one paragraph](#adl-in-one-paragraph)), link each rule to the tests that enforce it. The ADL files stay in your repository as the source of truth. The memories hold what the files do not: why a rule exists, what was rejected, which checks failed and how they were fixed.
+aide-memoire-ai can tie memories to a spec, and, when a project keeps its architecture in ADL files (plain-text pseudocode that names the components and states the rules between them, see [ADL in one paragraph](#adl-in-one-paragraph)), link each rule to the tests that enforce it. The ADL files stay in your repository as the source of truth. The memories hold what the files do not: why a rule exists, what was rejected, which checks failed and how they were fixed.
 
 [← README](../README.md)
 
@@ -11,7 +11,7 @@ Total Recall can tie memories to a spec, and, when a project keeps its architect
 
 ## ⏱️ Five-minute walkthrough on your own project
 
-1. **Write one ADL file**, for example `architecture/adl/structure.adl` (start from [starter.adl.template](../plugins/total-recall/skills/spec-driven-workflow/templates/starter.adl.template)):
+1. **Write one ADL file**, for example `architecture/adl/structure.adl` (start from [starter.adl.template](../plugins/aide-memoire-ai/skills/spec-driven-workflow/templates/starter.adl.template)):
 
    ```text
    DEFINE SYSTEM Orders AS ord
@@ -37,38 +37,38 @@ Total Recall can tie memories to a spec, and, when a project keeps its architect
    - _"trace ORD-S1"_ → `trace(id="ORD-S1")` shows the assertion, its tests, past failures and the decisions linked to it.
    - Before you change a component: _"what do we know about the Domain component of ord?"_ → `get_architecture_context(system="ord", element="adl:domain")`. The system is named by its `AS` id (`ord`) and is a namespace, not part of the element ID. Element IDs are `adl:<alias>`, or `adl:<domain>.<alias>` when the component sits inside a `DEFINE DOMAIN`.
 
-4. **Record decisions** as you go: _"store the decision to split Domain from Api, linked to ORD-S1"_. The `spec-driven-workflow` skill describes the whole loop (spec → requirement IDs → ADL → tagged tests → code → validation → captured decisions) and ships a [spec template](../plugins/total-recall/skills/spec-driven-workflow/templates/spec.md).
+4. **Record decisions** as you go: _"store the decision to split Domain from Api, linked to ORD-S1"_. The `spec-driven-workflow` skill describes the whole loop (spec → requirement IDs → ADL → tagged tests → code → validation → captured decisions) and ships a [spec template](../plugins/aide-memoire-ai/skills/spec-driven-workflow/templates/spec.md).
 
-**What `validate_architecture` checks and what it doesn't.** It checks **coverage**: every tagged assertion has at least one test file line containing its ID. That match is purely textual, so a comment or a disabled test counts too. It does not run your tests or read their results; the rules are enforced by your own tests running in your CI. Untagged assertions are skipped, an ID found in tests with no matching assertion is not reported, and results (`fitness-result` memories) go to your personal vault, so teammates do not see each other's failures. There is no CLI and no exit code: for a CI gate, copy this repository's [adl-coverage.test.ts](../plugins/total-recall/src/__tests__/architecture/adl-coverage.test.ts) into your test suite.
+**What `validate_architecture` checks and what it doesn't.** It checks **coverage**: every tagged assertion has at least one test file line containing its ID. That match is purely textual, so a comment or a disabled test counts too. It does not run your tests or read their results; the rules are enforced by your own tests running in your CI. Untagged assertions are skipped, an ID found in tests with no matching assertion is not reported, and results (`fitness-result` memories) go to your personal vault, so teammates do not see each other's failures. There is no CLI and no exit code: for a CI gate, copy this repository's [adl-coverage.test.ts](../plugins/aide-memoire-ai/src/__tests__/architecture/adl-coverage.test.ts) into your test suite.
 
 ## ADL in one paragraph
 
-ADL is the notation from Neal Ford's masterclass [How to Teach Your Agents About Architecture](https://codecamp.ro/masterclasses/how-to-teach-your-agents-about-architecture-iasi-2026/) (Codecamp Iași, Romania, October 2026). It is pseudocode with no formal grammar: `DEFINE` lines name the system, domains and components; `ASSERT(…)` lines state the rules the code must keep; `DEFINE COMMUNICATION <from> TO <to> AS <style>` describes the runtime connections. An ADL file is never executed: each assertion is checked by a test written for it (a fitness function). The `# [ID]` tag is a Total Recall convention, not part of ADL. The course material is not published here; every example is from this repository.
+ADL is the notation from Neal Ford's masterclass [How to Teach Your Agents About Architecture](https://codecamp.ro/masterclasses/how-to-teach-your-agents-about-architecture-iasi-2026/) (Codecamp Iași, Romania, October 2026). It is pseudocode with no formal grammar: `DEFINE` lines name the system, domains and components; `ASSERT(…)` lines state the rules the code must keep; `DEFINE COMMUNICATION <from> TO <to> AS <style>` describes the runtime connections. An ADL file is never executed: each assertion is checked by a test written for it (a fitness function). The `# [ID]` tag is a aide-memoire-ai convention, not part of ADL. The course material is not published here; every example is from this repository.
 
 **What the indexer reads.** Header directives (`DESCRIPTION`, `CATEGORY`, `NAMESPACE`, `TYPE`, `CAPABILITY`); `DEFINE <KIND> <Name> AS <id>`, nested by indentation (any kind: `SYSTEM`, `DOMAIN`, `COMPONENT`, `SERVICE`, `DATABASE`, …); value definitions such as `DEFINE CAPABILITY <Name> AS <text> FOR <element>` and `DEFINE CONTRACT <name> BETWEEN {A, B} AS …`; `DEFINE CONST`; `DEFINE COMMUNICATION`; `FOREACH … DO … END` blocks; and `ASSERT(…)` with an optional trailing `# [ID]`. A line it does not recognise is kept as text, never an error. An `ASSERT` without a tag is not checked.
 
 ## This repository's own ADL
 
-Total Recall describes itself in ten ADL files under [plugins/total-recall/architecture/adl/](../plugins/total-recall/architecture/adl/), each assertion enforced by a tagged test (ArchUnitTS for the dependency rules). The repository's own gate, `adl-coverage.test.ts`, is stricter than the shipped `validate_architecture`: it counts an ID only in a test name (an `it(…)` call), and it also fails when a test name carries an ID that no assertion defines.
+aide-memoire-ai describes itself in ten ADL files under [plugins/aide-memoire-ai/architecture/adl/](../plugins/aide-memoire-ai/architecture/adl/), each assertion enforced by a tagged test (ArchUnitTS for the dependency rules). The repository's own gate, `adl-coverage.test.ts`, is stricter than the shipped `validate_architecture`: it counts an ID only in a test name (an `it(…)` call), and it also fails when a test name carries an ID that no assertion defines.
 
 | File                                                                                      | What it governs                                                                                                  |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [structure.adl](../plugins/total-recall/architecture/adl/structure.adl)                   | Allowed dependencies between the modules (`[TR-S*]`)                                                             |
-| [data-governance.adl](../plugins/total-recall/architecture/adl/data-governance.adl)       | Which vault a memory lands in, and what may leave the machine (`[TR-D*]`)                                        |
-| [runtime-safety.adl](../plugins/total-recall/architecture/adl/runtime-safety.adl)         | Optional native dependencies and the stdio transport (`[TR-R*]`)                                                 |
-| [workflows.adl](../plugins/total-recall/architecture/adl/workflows.adl)                   | Asynchronous workflows and what survives a crash (`[TR-W*]`)                                                     |
-| [contracts.adl](../plugins/total-recall/architecture/adl/contracts.adl)                   | Contracts at the boundaries: strict where one release controls both ends, tolerant where it does not (`[TR-C*]`) |
-| [capabilities.adl](../plugins/total-recall/architecture/adl/capabilities.adl)             | Bounded work per tool call, and every tool call observed (`[TR-P*]`)                                             |
-| [code-quality.adl](../plugins/total-recall/architecture/adl/code-quality.adl)             | Complexity, file size, duplication, mutation gate (`[TR-Q*]`)                                                    |
-| [system.adl](../plugins/total-recall/architecture/adl/system.adl)                         | The runtime landscape: who talks to whom, and the architecture quanta (`[TR-A*]`)                                |
-| [architecture-style.adl](../plugins/total-recall/architecture/adl/architecture-style.adl) | The architecture style, the capabilities it favours, and the stressors it must survive (`[TR-E*]`)               |
-| [governance.adl](../plugins/total-recall/architecture/adl/governance.adl)                 | Deferred work does not outlive its expiry date, and an `it.fails` rule does not outlive a release (`[TR-G*]`)    |
+| [structure.adl](../plugins/aide-memoire-ai/architecture/adl/structure.adl)                   | Allowed dependencies between the modules (`[TR-S*]`)                                                             |
+| [data-governance.adl](../plugins/aide-memoire-ai/architecture/adl/data-governance.adl)       | Which vault a memory lands in, and what may leave the machine (`[TR-D*]`)                                        |
+| [runtime-safety.adl](../plugins/aide-memoire-ai/architecture/adl/runtime-safety.adl)         | Optional native dependencies and the stdio transport (`[TR-R*]`)                                                 |
+| [workflows.adl](../plugins/aide-memoire-ai/architecture/adl/workflows.adl)                   | Asynchronous workflows and what survives a crash (`[TR-W*]`)                                                     |
+| [contracts.adl](../plugins/aide-memoire-ai/architecture/adl/contracts.adl)                   | Contracts at the boundaries: strict where one release controls both ends, tolerant where it does not (`[TR-C*]`) |
+| [capabilities.adl](../plugins/aide-memoire-ai/architecture/adl/capabilities.adl)             | Bounded work per tool call, and every tool call observed (`[TR-P*]`)                                             |
+| [code-quality.adl](../plugins/aide-memoire-ai/architecture/adl/code-quality.adl)             | Complexity, file size, duplication, mutation gate (`[TR-Q*]`)                                                    |
+| [system.adl](../plugins/aide-memoire-ai/architecture/adl/system.adl)                         | The runtime landscape: who talks to whom, and the architecture quanta (`[TR-A*]`)                                |
+| [architecture-style.adl](../plugins/aide-memoire-ai/architecture/adl/architecture-style.adl) | The architecture style, the capabilities it favours, and the stressors it must survive (`[TR-E*]`)               |
+| [governance.adl](../plugins/aide-memoire-ai/architecture/adl/governance.adl)                 | Deferred work does not outlive its expiry date, and an `it.fails` rule does not outlive a release (`[TR-G*]`)    |
 
 The same folder also holds eleven `*-kata.adl` sketches from the architecture katas. They are kept as the record of how the rules above were found; each kept rule was promoted into one of the ten files with a `TR-*` ID.
 
 ### Adding a module or rule here
 
-- **A new source file** must belong to exactly one component: add it to the matching pattern in [components.ts](../plugins/total-recall/src/__tests__/architecture/components.ts), or the partition rule `[TR-S12]` fails.
+- **A new source file** must belong to exactly one component: add it to the matching pattern in [components.ts](../plugins/aide-memoire-ai/src/__tests__/architecture/components.ts), or the partition rule `[TR-S12]` fails.
 - **A new rule** is an `ASSERT(…)` in the ADL file it belongs to, tagged with the next free ID of that file's prefix (`TR-S` structure, `TR-D` data governance, `TR-R` runtime safety, `TR-W` workflows, `TR-C` contracts, `TR-P` capabilities, `TR-Q` code quality, `TR-A` quanta in `system.adl`, `TR-E` architecture style, `TR-G` governance).
 - **Its test** carries the ID in its name, `it('[TR-S15] …')`. A rule the code does not meet yet can start as `it.fails('[TR-…] …')` and be switched to `it` once the code complies.
 - **A generated fitness function** ships only together with a known-passing and a known-failing fixture that demonstrate the test can both pass and fail — a checker that has never failed cannot be trusted (see `architecture/GOVERNANCE.md`).

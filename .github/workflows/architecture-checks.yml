@@ -1,4 +1,4 @@
-# Architecture checks: every test under plugins/total-recall/src/__tests__/architecture/
+# Architecture checks: every test under plugins/aide-memoire-ai/src/__tests__/architecture/
 # (the ADL gates and the kata fitness functions). Since 2026-11-30 they are excluded
 # from the default vitest suite and from the `quality-gate` workflow, and this workflow is
 # the only place they run. release.yml requires this check to be green on the same
@@ -20,13 +20,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'plugins/total-recall/architecture/**'
-      - 'plugins/total-recall/src/__tests__/architecture/**'
-      - 'plugins/total-recall/src/**'
-      - 'plugins/total-recall/vitest.katas.config.ts'
-      - 'plugins/total-recall/scripts/loadtest.ts'
-      - 'plugins/total-recall/scripts/loadtest-budget.json'
-      - 'plugins/total-recall/package.json'
+      - 'plugins/aide-memoire-ai/architecture/**'
+      - 'plugins/aide-memoire-ai/src/__tests__/architecture/**'
+      - 'plugins/aide-memoire-ai/src/**'
+      - 'plugins/aide-memoire-ai/vitest.katas.config.ts'
+      - 'plugins/aide-memoire-ai/scripts/loadtest.ts'
+      - 'plugins/aide-memoire-ai/scripts/loadtest-budget.json'
+      - 'plugins/aide-memoire-ai/package.json'
       - '.github/workflows/architecture-checks.yml'
   workflow_dispatch:
 
@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: plugins/total-recall
+        working-directory: plugins/aide-memoire-ai
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: plugins/total-recall/package-lock.json
+          cache-dependency-path: plugins/aide-memoire-ai/package-lock.json
       # npm ci skips a failed optional dependency without an error (seen on main
       # after #96: ~36 packages skipped, @huggingface/transformers missing, the job
       # failed, a re-run passed). Retry once, then fail naming the missing package.
