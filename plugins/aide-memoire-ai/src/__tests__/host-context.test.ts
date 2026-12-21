@@ -15,7 +15,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
-import { register, frameOrgIndex, defuseOrgTags, readSyncStatus, readIndexResource, WORKFLOW_RULES } from '../host-context.js';
+import { register, registerLegacyResourceAliases, LEGACY_RESOURCE_URIS, frameOrgIndex, defuseOrgTags, readSyncStatus, readIndexResource, WORKFLOW_RULES } from '../host-context.js';
 
 const INDEX = [
   '## Index',
@@ -131,5 +131,23 @@ describe('host context (resources + prompts)', () => {
     const st = readSyncStatus();
     expect(st).toMatchObject({ pendingJobs: 0, failingSinceLastSuccess: false });
     expect(JSON.stringify(st)).not.toContain(home);
+  });
+});
+
+// M2 (3.0 rename): the 2.x resource URIs stay readable through 3.x and serve the same text.
+describe('legacy total-recall:// resource aliases (3.x only)', () => {
+  it('lists both aliases next to the current URIs and serves the same content', async () => {
+    const server = new McpServer({ name: 't', version: '0' });
+    register(server);
+    registerLegacyResourceAliases(server);
+    const client = new Client({ name: 'c', version: '0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const uris = (await client.listResources()).resources.map((r) => r.uri).sort();
+    expect(uris).toEqual(['aide-memoire-ai://index', 'aide-memoire-ai://sync-status', ...LEGACY_RESOURCE_URIS].sort());
+    const text = async (uri: string) => (await client.readResource({ uri })).contents[0] as { text: string; uri: string };
+    expect((await text('total-recall://index')).text).toBe((await text('aide-memoire-ai://index')).text);
+    expect((await text('total-recall://index')).uri).toBe('total-recall://index');
+    expect(JSON.parse((await text('total-recall://sync-status')).text)).toEqual(JSON.parse((await text('aide-memoire-ai://sync-status')).text));
   });
 });

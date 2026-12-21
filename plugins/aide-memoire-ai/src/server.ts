@@ -26,7 +26,7 @@ import { register as registerMutate } from './tools/mutate.js';
 import { register as registerRerank } from './tools/rerank.js';
 import { register as registerBulk } from './tools/bulk.js';
 import { register as registerArchitecture } from './tools/architecture.js';
-import { register as registerHostContext } from './host-context.js';
+import { register as registerHostContext, registerLegacyResourceAliases } from './host-context.js';
 import { setToolListener, setCallObserver } from './tools/registry.js';
 import { appendCallEvent, pruneTelemetry, telemetryEnabled } from './telemetry.js';
 import { contentCache } from './lru-cache.js';
@@ -85,6 +85,8 @@ registerBulk(server);
 registerArchitecture(server, spec);
 // Resources + prompts for hosts without SessionStart hooks; never touch tools/list ([TR-C7]).
 registerHostContext(server);
+// remove in 4.0: the 2.x total-recall:// resource URIs, for hookless hosts configured before the rename.
+registerLegacyResourceAliases(server);
 // orgSync "server": push org writes from here on hosts that run no hooks (no-op in the default "hook" mode).
 setToolListener(afterToolResult);
 

@@ -128,3 +128,22 @@ export function register(server: McpServer): void {
     async () => ({ messages: [{ role: 'user', content: { type: 'text', text: EXTRACT_PROMPT } }] }),
   );
 }
+
+// 3.x compatibility (remove in 4.0, plan step E8): hookless hosts set up for 2.x read the
+// resources under their old scheme. Same content as aide-memoire-ai://; listed with a
+// "legacy" title so a host shows them as such. Registered by server.ts, not by register().
+export const LEGACY_RESOURCE_URIS = ['total-recall://index', 'total-recall://sync-status'] as const;
+export function registerLegacyResourceAliases(server: McpServer): void {
+  server.registerResource(
+    'legacy-index',
+    'total-recall://index',
+    { title: 'Memory index (legacy URI)', description: 'Deprecated alias of aide-memoire-ai://index, removed in 4.0.', mimeType: 'text/markdown' },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: readIndexResource() }] }),
+  );
+  server.registerResource(
+    'legacy-sync-status',
+    'total-recall://sync-status',
+    { title: 'Org sync status (legacy URI)', description: 'Deprecated alias of aide-memoire-ai://sync-status, removed in 4.0.', mimeType: 'application/json' },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(readSyncStatus(), null, 2) }] }),
+  );
+}
