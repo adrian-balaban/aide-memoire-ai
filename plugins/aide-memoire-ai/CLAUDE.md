@@ -41,7 +41,7 @@ Flags: `-y`/`--yes`, `--strict`, `--default`/`--complete`/`--vector`, `--no-vect
 How the pieces fit:
 
 - `.github/workflows/quality-gate.yml` is the gate: `npm ci` → audit → typecheck → build (which also checks manifest sync) → full coverage suite → integration tests → Stryker ≥65% → root npx launcher tests/pack guard. The architecture tests (`src/__tests__/architecture/`) are not in that suite: they run in `.github/workflows/architecture-checks.yml`, which `release.yml` requires to be green on the same SHA. Build before tests because `hooks/scripts/store-learning.mjs` imports `dist/frontmatter.mjs`; run the full suite because Stryker's dry run only executes the curated allow-list. It runs on every push/PR to `main`.
-- `.github/workflows/release.yml` runs after a green gate, rebuilds `dist/`, and force-pushes `main`'s tree plus `dist/` to `release`, removing contributor-only files while keeping `src/`, `tsconfig.json` and the lockfile. When the version advances, it also cuts a tag/release and publishes the npx bootstrap to npm (Node 22 + npm 11.5.1+).
+- `.github/workflows/release.yml` runs after a green gate, rebuilds `dist/`, and force-pushes `main`'s tree plus `dist/` to `release`, removing contributor-only files while keeping `src/`, `tsconfig.json` and the lockfile. When the version advances, it also cuts a tag/release. Nothing is published to npm.
 - `.claude-plugin/marketplace.json` pins its `git-subdir` source to `"ref": "release"`; `main` stays artifact-free.
 
 Consequences worth internalising:
@@ -62,7 +62,7 @@ Consequences worth internalising:
 
 Then run `./install.sh` inside the installed plugin for vaults/MCP registration. Releases carry notes and a tag but no zip artifact, keeping one channel for plugin code.
 
-**npx bootstrap (since 1.7.0).** `npx @adrian-balaban/aide-memoire-ai` runs the marketplace commands and then `install.sh`. It lives at the repository root, has no dependencies and ships no plugin code (`test/pack-guard.mjs` enforces this). `release.yml` publishes it with provenance through Trusted Publishing when the version advances; its `node:test` suite runs in `quality-gate.yml` outside Stryker scope. Never move plugin code into that package.
+**No npm package (since 3.0.0).** The npx bootstrap (`bin/cli.mjs`) is no longer published to npm; install through the marketplace or the root `./install.sh`. `test/pack-guard.mjs` still guards the package contents.
 
 ## ✅ Before committing
 
@@ -136,7 +136,7 @@ This is an MCP server that exposes 22 tools: 17 for persistent memory management
 
 ## 🧪 Toolchain
 
-Use Node 26 locally (`.nvmrc`, `mise.toml`): it is what the gate runs, and a native module (`better-sqlite3`) built under another Node fails to load under this one (the three `vectorStore` tests then fail with `NODE_MODULE_VERSION`; fix with `npm rebuild better-sqlite3`). The npm release job also runs Node 26 (trusted publishing needs 22.14+).
+Use Node 26 locally (`.nvmrc`, `mise.toml`): it is what the gate runs, and a native module (`better-sqlite3`) built under another Node fails to load under this one (the three `vectorStore` tests then fail with `NODE_MODULE_VERSION`; fix with `npm rebuild better-sqlite3`).
 
 ## 🧠 Memory Workflow
 

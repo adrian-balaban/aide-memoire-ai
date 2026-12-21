@@ -59,9 +59,7 @@ bash "$(ls -d ~/.claude/plugins/cache/my-claude-plugins/aide-memoire-ai/*/ | sor
 
 Hooks need no wiring — they auto-load from the plugin manifest's `hooks/hooks.json`.
 
-**One command (npx).** `npx @adrian-balaban/aide-memoire-ai [install.sh flags]` runs `claude plugin marketplace add adrian-balaban/aide-memoire-ai`, then `claude plugin install aide-memoire-ai@my-claude-plugins`, then the `install.sh` of the newest cached version. It is safe to re-run, skips the first two steps when the plugin is already installed, finds the `claude` binary bundled with the VS Code extension when it is not on `PATH`, and stops when another plugin named `aide-memoire-ai` is installed (`--force` overrides). On Windows it needs Git Bash and exits with code 69 without it. Always use the scoped name: the unscoped `aide-memoire-ai` on npm is an unrelated tool. To check what the package contains: `npm pack --dry-run @adrian-balaban/aide-memoire-ai` lists the launcher, `package.json`, README and LICENSE.
-
-**What you are installing.** The marketplace fetches the CI-built `release` tree; `dist/` is not committed to `main`. The npm launcher contains no plugin code, and there is no zip download. Commits, tags and the bundle are unsigned, so trust ultimately rests on this repository and GitHub Actions. The [local-clone channel](#-install-from-a-local-clone-build-it-yourself) below builds from whatever is in your working copy instead — no CI gate, no code review in between; use it only when you trust the commit and toolchain yourself.
+**What you are installing.** The marketplace fetches the CI-built `release` tree; `dist/` is not committed to `main`. There is no npm package and no zip download. Commits, tags and the bundle are unsigned, so trust ultimately rests on this repository and GitHub Actions. The [local-clone channel](#-install-from-a-local-clone-build-it-yourself) below builds from whatever is in your working copy instead — no CI gate, no code review in between; use it only when you trust the commit and toolchain yourself.
 
 ## 🧩 Install without Claude Code
 
