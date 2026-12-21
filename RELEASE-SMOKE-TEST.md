@@ -104,7 +104,19 @@ Run this after every release, not just hardening ones.
 - [ ] The weekly scheduled benchmark (`Actions → mutation → benchmark-full`) is green within the last 7 days — targets: ≥1000 stores/s, recall p95 <150 ms at 20k memories, TF-IDF (`capabilities.adl`, enforced via `scripts/loadtest-budget.json`)
 - [ ] No scheduled run inside the window? Trigger it (`Actions → mutation → Run workflow`) and wait for `benchmark-full` to be green on the release SHA. `[TR-P6]`/`[TR-P7]` are calibrated on the CI runner, so a local run does not replace it.
 
-### Last full run: 2.0.3 (2026-12-15)
+### Last full run: 2.1.1 (2026-12-21)
+
+Run by Claude Code from an installed 2.1.1 session. §0/§1 (update + restart) were skipped because 2.1.1 was already installed. Only the sections listed here were run; everything else is under "Not run" in the 2.0.3 entry below and was not repeated.
+
+- §2/§3: `claude mcp list` connected on `2.1.1/dist/index.js`; `.mcp.json` declares the stdio `total-recall` server with `${CLAUDE_PLUGIN_ROOT}/dist/index.js`; banner showed v2.1.1 and the index was injected.
+- §4: store → search → get → update → re-fetch → delete round trip clean; the throwaway is gone from `list_memories` and from disk.
+- §5: `get_stats` reported `vector.enabled: true`, `depsPresent: true`, `storedModel` = the configured multilingual model, `recentErrors` empty. `rerank_memories` scored a Romanian query 0.64 against the English-only memory vs 0.04 for the next key (one direction only).
+- §5, 2.1.1 fresh-install (`autoInstallVectorDeps`): the installed 2.1.1 plugin copied without `node_modules` into a sandbox dir, server started over stdio with a sandbox `HOME`. At start `vector.enabled` was false (`depsPresent: false`); 15 s later it was true with no restart and `recentErrors` empty, with `better-sqlite3` and `sqlite-vec` present in the new `node_modules` (121 packages, 791 MB, devDependencies included). `tools/list` returned 22 tools.
+- §6: an `org` throwaway pushed once (one `.sync.log` entry, commit `6734424` on the remote `knowledge` branch); `delete_memory` (force) reached the remote (commit `5c51c5d`), and the key is gone from `org-vault/index.json` and from disk. `.sync-errors.log` stayed at 5 lines, all from July.
+- §7: the personal vault is a git repo whose last commit is a fresh "session snapshot" (SessionEnd H1); the last `.extract.log` entry is `outcome=wrote`, but it is tagged `v2.1.0` (the previous session), so the first session-end entry tagged `v2.1.1` is still to be confirmed.
+- Not run: §8, §9 and §10, the host matrix, and a real `claude plugin update` from 2.1.0 (the fresh-install check simulated the missing `node_modules`, it did not go through the plugin-update path).
+
+### Previous full run: 2.0.3 (2026-12-15)
 
 Run by Claude Code from an installed 2.0.3 session (sandboxed `HOME` for the install and VS Code checks): sections 2–10 passed, except the items listed under "Not run". §0/§1 (update + restart) were skipped because 2.0.3 was already installed.
 
