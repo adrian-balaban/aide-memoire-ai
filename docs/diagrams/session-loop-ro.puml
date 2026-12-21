@@ -7,7 +7,7 @@ rectangle "Sesiunea începe" as A
 rectangle "Indexul memoriilor\ninjectat în context" as B
 rectangle "Lucrezi" as C
 rectangle "Deciziile & preferințele\ncapturate automat" as D
-database "<U+007E>/.total-recall\nvault Markdown personal\n(local)" as E
+database "<U+007E>/.aide-memoire-ai\nvault Markdown personal\n(local)" as E
 database "vault Markdown de echipă\n(repo Git remote, ex. GitHub)" as R
 A --> B
 B --> C

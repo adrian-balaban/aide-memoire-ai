@@ -4,9 +4,9 @@
   "ignores": [
     "**/node_modules/**",
     "tmp/**",
-    "plugins/total-recall/coverage/**",
-    "plugins/total-recall/reports/**",
-    "plugins/total-recall/dist/**",
+    "plugins/aide-memoire-ai/coverage/**",
+    "plugins/aide-memoire-ai/reports/**",
+    "plugins/aide-memoire-ai/dist/**",
     // Applied plans are historical records; they are not edited after they ship.
     "backlog-and-plans/applied/**"
   ],

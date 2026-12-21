@@ -62,7 +62,7 @@ describe('versions', () => {
     assert.equal(compareVersions('1.7.0', '1.7.0'), 0);
   });
   it('picks the newest version dir that has an install.sh', () => {
-    const dir = cache('my-claude-plugins/total-recall');
+    const dir = cache('my-claude-plugins/aide-memoire-ai');
     const fsImpl = fakeFs([`${dir}/1.6.9/install.sh`, `${dir}/1.6.10/install.sh`, `${dir}/1.7.0/README.md`]);
     assert.equal(newestVersionDir(dir, fsImpl), '1.6.10');
   });
@@ -111,8 +111,8 @@ describe('bash on Windows', () => {
 
 describe('install state', () => {
   it('ours / foreign / none, via the cache fallback (installed_plugins.json absent)', () => {
-    const ours = fakeFs([cache('my-claude-plugins/total-recall/1.7.0/install.sh')]);
-    const foreign = fakeFs([cache('someone-else/total-recall/0.1.0/x')]);
+    const ours = fakeFs([cache('my-claude-plugins/aide-memoire-ai/1.7.0/install.sh')]);
+    const foreign = fakeFs([cache('someone-else/aide-memoire-ai/0.1.0/x')]);
     assert.equal(installState(HOME, ours), 'ours');
     assert.equal(installState(HOME, foreign), 'foreign');
     assert.equal(installState(HOME, fakeFs([])), 'none');
@@ -122,13 +122,13 @@ describe('install state', () => {
     const fx = (entries) => fakeFs([installedPluginsPath], { [installedPluginsPath]: installedPluginsFile(entries) });
     assert.equal(installState(HOME, fx({ [PLUGIN_ID]: '/cache/a' })), 'ours');
     assert.equal(installState(HOME, fx({ [LOCAL_PLUGIN_ID]: '/cache/b' })), 'local');
-    assert.equal(installState(HOME, fx({ 'total-recall@someone-else': '/cache/c' })), 'foreign');
+    assert.equal(installState(HOME, fx({ 'aide-memoire-ai@someone-else': '/cache/c' })), 'foreign');
     assert.equal(installState(HOME, fx({})), 'none');
   });
 
   it('F5: a cache dir left behind after uninstall does not resurrect "ours" once installed_plugins.json exists', () => {
     const fsImpl = fakeFs(
-      [cache('my-claude-plugins/total-recall/1.7.0/install.sh'), installedPluginsPath],
+      [cache('my-claude-plugins/aide-memoire-ai/1.7.0/install.sh'), installedPluginsPath],
       { [installedPluginsPath]: installedPluginsFile({ [PLUGIN_ID]: null }) }, // emptied by uninstall
     );
     assert.equal(installState(HOME, fsImpl), 'none');
@@ -136,9 +136,9 @@ describe('install state', () => {
 
   it('precedence stays ours > local > foreign when installed_plugins.json is unusable and the cache fallback runs', () => {
     const fsImpl = fakeFs([
-      cache('my-claude-plugins/total-recall/1.0.0/install.sh'),
-      cache('total-recall-local/total-recall/1.0.0/install.sh'),
-      cache('someone-else/total-recall/0.1.0/x'),
+      cache('my-claude-plugins/aide-memoire-ai/1.0.0/install.sh'),
+      cache('aide-memoire-ai-local/aide-memoire-ai/1.0.0/install.sh'),
+      cache('someone-else/aide-memoire-ai/0.1.0/x'),
     ]);
     assert.equal(installState(HOME, fsImpl), 'ours');
   });
@@ -154,7 +154,7 @@ describe('readInstalledPlugin', () => {
 });
 
 describe('main', () => {
-  const installed = () => fakeFs([cache('my-claude-plugins/total-recall/1.6.9/install.sh'), cache('my-claude-plugins/total-recall/1.6.10/install.sh')]);
+  const installed = () => fakeFs([cache('my-claude-plugins/aide-memoire-ai/1.6.9/install.sh'), cache('my-claude-plugins/aide-memoire-ai/1.6.10/install.sh')]);
   function harness(over = {}) {
     const calls = []; const out = []; const err = [];
     const deps = {
@@ -172,14 +172,14 @@ describe('main', () => {
     assert.equal(main(['--version'], h.deps), 0);
     assert.deepEqual(h.calls, []);
     assert.equal(h.out.at(-1), '9.9.9');
-    assert.match(h.out[0], /Usage: npx @adrian-balaban\/total-recall/);
+    assert.match(h.out[0], /Usage: npx @adrian-balaban\/aide-memoire-ai/);
   });
 
   it('already installed: skips the marketplace and runs install.sh of the newest version with the flags', () => {
     const h = harness();
     assert.equal(main(['-y', '--vscode'], h.deps), 0);
     const last = h.calls.at(-1);
-    assert.deepEqual(last, ['bash', cache('my-claude-plugins/total-recall/1.6.10/install.sh'), '-y', '--vscode']);
+    assert.deepEqual(last, ['bash', cache('my-claude-plugins/aide-memoire-ai/1.6.10/install.sh'), '-y', '--vscode']);
     assert.ok(!h.calls.some((c) => c.includes('marketplace')));
   });
 
@@ -204,18 +204,18 @@ describe('main', () => {
   });
 
   it('aborts on a same-named plugin from another marketplace, unless --force', () => {
-    const fsImpl = fakeFs([cache('someone-else/total-recall/0.1.0/x')]);
+    const fsImpl = fakeFs([cache('someone-else/aide-memoire-ai/0.1.0/x')]);
     const a = harness({ fsImpl });
     assert.equal(main([], a.deps), 1);
-    assert.match(a.err[0], /another plugin named "total-recall"/);
+    assert.match(a.err[0], /another plugin named "aide-memoire-ai"/);
     assert.deepEqual(a.calls.filter((c) => c[1] === 'plugin'), []);
-    const b = harness({ fsImpl: fakeFs([cache('someone-else/total-recall/0.1.0/x'), cache('my-claude-plugins/total-recall/1.0.0/install.sh')]) });
+    const b = harness({ fsImpl: fakeFs([cache('someone-else/aide-memoire-ai/0.1.0/x'), cache('my-claude-plugins/aide-memoire-ai/1.0.0/install.sh')]) });
     assert.equal(main(['--force'], b.deps), 0);
   });
 
   it('aborts when a --local install is already set up, unless --force', () => {
     const fsImpl = fakeFs(
-      [installedPluginsPath, cache('my-claude-plugins/total-recall/1.6.10/install.sh')],
+      [installedPluginsPath, cache('my-claude-plugins/aide-memoire-ai/1.6.10/install.sh')],
       { [installedPluginsPath]: installedPluginsFile({ [LOCAL_PLUGIN_ID]: '/cache/local' }) },
     );
     const a = harness({ fsImpl });

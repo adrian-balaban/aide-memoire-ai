@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "aide-memoire-ai",
+  "version": "2.1.1",
+  "description": "Your AI assistant forgets everything at the end of each session — aide-memoire-ai fixes that. Memories are plain Markdown files on your disk (grep them, version them with git, open them in Obsidian), with local semantic search, automatic capture and an optional shared team vault. MCP server + hooks for Claude Code and Gemini. An agent-maintained knowledge base (Thoughtworks Technology Radar), built with progressive context disclosure, mutation testing, threat modeling, structured LLM output and plugin-marketplace distribution.",
+  "author": {
+    "name": "Adrian Balaban"
+  },
+  "homepage": "https://github.com/adrian-balaban/aide-memoire-ai/tree/main/plugins/aide-memoire-ai",
+  "repository": "https://github.com/adrian-balaban/aide-memoire-ai",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["memory", "knowledge", "mcp", "productivity"]
+}

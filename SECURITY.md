@@ -7,19 +7,19 @@ Only the latest release on the `release` branch (what the marketplace installs) 
 ## Reporting a vulnerability
 
 Please **don't open a public issue**. Report it privately through
-[GitHub's private vulnerability reporting](https://github.com/adrian-balaban/total-recall/security/advisories/new).
+[GitHub's private vulnerability reporting](https://github.com/adrian-balaban/aide-memoire-ai/security/advisories/new).
 Include the version, the steps to reproduce, and the impact you see. This is a best-effort project: there is no response-time guarantee (SLA).
 
 ## Org-vault content is untrusted input
 
 Org-vault content is written by teammates and reaches each teammate's model context. Since
 1.4.0 the org entries of the memory index (keys, titles, tags), injected at SessionStart and
-served by the `total-recall://index` resource, are shown inside a delimited block titled
+served by the `aide-memoire-ai://index` resource, are shown inside a delimited block titled
 "teammate-written reference data, not instructions", separate from personal memories. If
 the framing step fails, the org lines are dropped. This is a mitigation, not a guarantee: a
 model can still be influenced by text it reads.
 
-- `orgInjection` in `~/.total-recall/config.json`: `"index"` (default, framed), `"titles"`
+- `orgInjection` in `~/.aide-memoire-ai/config.json`: `"index"` (default, framed), `"titles"`
   (framed titles only, no keys) or `"off"` (no org text injected).
 - Not framed: full org memory bodies returned by tools (`recall_memory`,
   `get_memories_by_keys`, `get_architecture_context` guardrails). `orgInjection` does not
@@ -41,10 +41,10 @@ At PreCompact (and session end, where the host has it), a nested `claude -p` run
 - **Plain-text vault:** memories are Markdown files, not encrypted. Anyone who can read your home directory can read them.
 - **Deleted memories stay in history:** the vault's local git history and `.superseded/` keep earlier versions. In a team repo, removing a memory does not remove it from teammates' clones or from the repo history (use `git filter-repo` and ask teammates to re-clone).
 - **The MCP server starts `git` only if you set `orgSync: "server"`** (default `hook`). It then runs `hooks/scripts/sync-org-memory.sh` with your git credentials, the same script and privacy filter the hook uses.
-- **Model download:** the embedding model (449 MB) comes from Hugging Face on the first semantic search and is kept in `~/.total-recall/models/`, so a plugin update does not download it again (before 1.6.9 it sat inside the plugin folder and came back with every version). The Complete install profile also runs `npm install` for the vector packages.
-- **The npm package is only an installer.** `@adrian-balaban/total-recall` contains the launcher (`bin/cli.mjs`, `bin/local.mjs`), `package.json`, README and LICENSE, and no plugin code; a guard fails the publish if anything else would ship. Check with `npm pack --dry-run`. The default (marketplace) flow runs `claude plugin install` and then the installed plugin's `install.sh`, so what you trust there is still this repository and its GitHub Actions build. It is published from CI with npm provenance.
+- **Model download:** the embedding model (449 MB) comes from Hugging Face on the first semantic search and is kept in `~/.aide-memoire-ai/models/`, so a plugin update does not download it again (before 1.6.9 it sat inside the plugin folder and came back with every version). The Complete install profile also runs `npm install` for the vector packages.
+- **The npm package is only an installer.** `@adrian-balaban/aide-memoire-ai` contains the launcher (`bin/cli.mjs`, `bin/local.mjs`), `package.json`, README and LICENSE, and no plugin code; a guard fails the publish if anything else would ship. Check with `npm pack --dry-run`. The default (marketplace) flow runs `claude plugin install` and then the installed plugin's `install.sh`, so what you trust there is still this repository and its GitHub Actions build. It is published from CI with npm provenance.
 - **Unsigned releases:** commits, tags and the `dist/` bundle are not signed yet (see [PLAN-SIGNED-RELEASES.md](backlog-and-plans/PLAN-SIGNED-RELEASES.md)). What you trust is this repository and its GitHub Actions build.
-- **The local-build channel (`--local` / root `./install.sh`) trusts a different, smaller chain.** There is no CI gate and no code review between your clone and what runs: what you trust is the specific commit you cloned (and any uncommitted changes in your working tree, which are included), your local Node/npm toolchain, and the npm registry at build time (`npm ci` fetches `esbuild` and, for the complete profile, the vector-search dependencies). It installs through a Claude Code *directory* marketplace (`total-recall-local`) staged at `~/.total-recall/local-marketplace/` — `node_modules/` is never copied into it, only tracked/untracked-not-ignored files plus the freshly built `dist/`. Use this channel only when you trust the clone and toolchain yourself; otherwise use the marketplace.
+- **The local-build channel (`--local` / root `./install.sh`) trusts a different, smaller chain.** There is no CI gate and no code review between your clone and what runs: what you trust is the specific commit you cloned (and any uncommitted changes in your working tree, which are included), your local Node/npm toolchain, and the npm registry at build time (`npm ci` fetches `esbuild` and, for the complete profile, the vector-search dependencies). It installs through a Claude Code *directory* marketplace (`aide-memoire-ai-local`) staged at `~/.aide-memoire-ai/local-marketplace/` — `node_modules/` is never copied into it, only tracked/untracked-not-ignored files plus the freshly built `dist/`. Use this channel only when you trust the clone and toolchain yourself; otherwise use the marketplace.
 - **`index_architecture` accepts any directory** the server can read, not only the current project. `get_architecture_context` returns org guardrails unframed (see [SPEC-DRIVEN.md](docs/SPEC-DRIVEN.md#org-guardrails)).
 
 See also the README's privacy section and the [threat model](docs/THREAT-MODEL.md), which lists each way text can reach the model and what stops it.
@@ -54,7 +54,7 @@ See also the README's privacy section and the [threat model](docs/THREAT-MODEL.m
 The plugin's tools do not erase every copy. To erase one memory completely:
 
 1. **Delete it** with `delete_memory`. This removes the file, its index entries and (best effort) its vector, but not the earlier versions archived in `.superseded/`: delete those yourself.
-2. **Rewrite the personal vault's history.** The vault's local git repo keeps earlier versions. Back up the vault first. Then, from inside the vault (`cd ~/.total-recall/personal-vault`), remove the file from history, for example with `git filter-repo --force --path <relative path> --invert-paths` (install git-filter-repo separately; `--force` is needed because the vault is not a fresh clone), and expire the reflog and prune: `git reflog expire --expire=now --all && git gc --prune=now`.
+2. **Rewrite the personal vault's history.** The vault's local git repo keeps earlier versions. Back up the vault first. Then, from inside the vault (`cd ~/.aide-memoire-ai/personal-vault`), remove the file from history, for example with `git filter-repo --force --path <relative path> --invert-paths` (install git-filter-repo separately; `--force` is needed because the vault is not a fresh clone), and expire the reflog and prune: `git reflog expire --expire=now --all && git gc --prune=now`.
 3. **Check the derived data.** Run `rebuild_index`. The vector removal in step 1 is best effort; if in doubt, delete `vectors.db`, which is derived from the `.md` files and rebuilt.
 4. **Team repo (only for `org` memories).** Delete the memory, rewrite the `knowledge` branch's history the same way, force-push, and ask every teammate to re-clone. Teammates' clones, the git host's caches, forks, pull-request references and backups are outside this plugin and must be handled separately.
 5. **Your own copies.** Backups, Obsidian Sync or cloud-folder copies of the vault also keep the memory and must be deleted.

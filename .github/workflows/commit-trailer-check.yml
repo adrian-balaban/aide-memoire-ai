@@ -22,4 +22,4 @@ jobs:
         with:
           node-version: '26'
       - name: Check the PR's commits
-        run: node plugins/total-recall/scripts/check-commit-trailers.mjs "origin/${{ github.base_ref }}..HEAD"
+        run: node plugins/aide-memoire-ai/scripts/check-commit-trailers.mjs "origin/${{ github.base_ref }}..HEAD"

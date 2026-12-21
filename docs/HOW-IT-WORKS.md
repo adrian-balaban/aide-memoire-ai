@@ -1,20 +1,20 @@
-# ⚙️ How Total Recall works
+# ⚙️ How aide-memoire-ai works
 
-What the plugin stores, how it searches, and what each hook does. For the C4 diagrams (context → containers → components → code), the data model and the write path, see [ARCHITECTURE.md](../plugins/total-recall/ARCHITECTURE.md).
+What the plugin stores, how it searches, and what each hook does. For the C4 diagrams (context → containers → components → code), the data model and the write path, see [ARCHITECTURE.md](../plugins/aide-memoire-ai/ARCHITECTURE.md).
 
 [← README](../README.md)
 
 ## 🗂️ Storage
 
-Two separate vaults live under `~/.total-recall/`:
+Two separate vaults live under `~/.aide-memoire-ai/`:
 
 | Vault        | Path                              | When used                                                                |
 | ------------ | --------------------------------- | ------------------------------------------------------------------------ |
-| **Personal** | `~/.total-recall/personal-vault/` | Default for all memories. Stays local.                                   |
-| **Org**      | `~/.total-recall/org/org-vault/`  | Memories tagged `org`. Synced to a shared Git repo through the privacy filter. |
+| **Personal** | `~/.aide-memoire-ai/personal-vault/` | Default for all memories. Stays local.                                   |
+| **Org**      | `~/.aide-memoire-ai/org/org-vault/`  | Memories tagged `org`. Synced to a shared Git repo through the privacy filter. |
 
 ```text
-~/.total-recall/
+~/.aide-memoire-ai/
 ├── index.json               ← {v: 1, entries: key → metadata} (derived, rebuilt from the .md files)
 ├── invertedIndex.json       ← TF-IDF inverted index: token → {docs, idf} (derived)
 ├── .index-cache.txt         ← the text injected at SessionStart (written only by the SessionStart hook)
@@ -70,7 +70,7 @@ Prefer PostgreSQL over MySQL for new projects because of JSONB support…
 
 ### Configuration
 
-Optional, in `~/.total-recall/config.json`:
+Optional, in `~/.aide-memoire-ai/config.json`:
 
 ```json
 {
@@ -93,13 +93,13 @@ Every key is optional:
 | `enableMultilingualSearch` | `true` | Multilingual text search; read on every search, no restart needed |
 | `indexCharBudget` | `7000` | Most characters of the index injected at session start (about 1.8k tokens; about 80 keys with typical slug-length keys); `0` = no limit. Keeps the whole hook context under the host's 10,000-character cap, above which the model sees only a short preview |
 | `indexLineFormat` | `compact` | `compact` lists `- key`; `full` lists `- key: title [tags] (category)` and fits fewer entries in the budget |
-| `indexMaxEntries` | `300` | Most memories listed in the index injected at session start (about 10k tokens at the cap); `0` = no cap. Above it, no-prune memories come first, then the most important, then the most recently updated; the count line still shows the real total and a last line says how many were left out. The rest are found with `search_index` / `recall_memory`. Applies to the hook's index and to `total-recall://index` |
+| `indexMaxEntries` | `300` | Most memories listed in the index injected at session start (about 10k tokens at the cap); `0` = no cap. Above it, no-prune memories come first, then the most important, then the most recently updated; the count line still shows the real total and a last line says how many were left out. The rest are found with `search_index` / `recall_memory`. Applies to the hook's index and to `aide-memoire-ai://index` |
 | `largeMemoryTokens` | `4000` | `store_memory` and `update_memory` return a `warning` when a memory is larger than this many tokens (fetching it in full costs that much every time). `get_stats` lists the 5 `largest` memories and counts the `oversized` ones; `neverFetched` counts memories no `get_memories_by_keys` or `recall_memory(full=true)` has returned (a `search_index` hit does not count) |
-| `telemetry` | `true` | Persist one line per tool call (tool, latency, result size, memory keys; never arguments or content) in `~/.total-recall/telemetry/YYYY-MM.jsonl`, kept 3 months. `get_stats(period)` reports it: calls, tokens returned, latency, search precision. `false` turns it off |
+| `telemetry` | `true` | Persist one line per tool call (tool, latency, result size, memory keys; never arguments or content) in `~/.aide-memoire-ai/telemetry/YYYY-MM.jsonl`, kept 3 months. `get_stats(period)` reports it: calls, tokens returned, latency, search precision. `false` turns it off |
 | `autoInstallVectorDeps` | `true` | On start, when `@huggingface/transformers`, `better-sqlite3` or `sqlite-vec` is missing from the plugin's version dir (always the case right after `claude plugin update`), the server installs them in the background with `npm install --no-save --omit=dev`, without asking (about 650 MB in `node_modules`), then backfills the vectors. Failures go to `get_stats.recentErrors`. `install.sh --no-vector` writes `false`; any other profile writes `true` |
 | `orgSync` | `hook` | Who pushes org memories: `hook` (the PostToolUse hook, Claude Code and Gemini) or `server` (the MCP server itself, for hosts without hooks such as Visual Studio). Set one, never both; in `server` mode the hook does nothing for org keys |
 | `embeddingModel` | multilingual model | Semantic-search model; see [Languages](#languages) |
-| `personalVault`, `orgVault` | `~/.total-recall/personal-vault`, `~/.total-recall/org` | Vault folders. Read once at start: restart the assistant after changing them (a changed `orgVault` without a restart silently stops org sync) |
+| `personalVault`, `orgVault` | `~/.aide-memoire-ai/personal-vault`, `~/.aide-memoire-ai/org` | Vault folders. Read once at start: restart the assistant after changing them (a changed `orgVault` without a restart silently stops org sync) |
 | `specDriven` | on | Spec-driven tools and hooks; see [SPEC-DRIVEN.md](SPEC-DRIVEN.md) |
 
 ## 🧱 Design principles
@@ -164,7 +164,7 @@ The `no-prune` tag keeps a memory out of `prune_memories` and blocks its deletio
 
 ### Semantic search (optional)
 
-Lazy-loaded and fully local: no cloud API, no API key. Vectors are computed once at write time and stored in `vectors.db`. TF-IDF matches exact tokens ("k8s pod OOM" misses "workload killed for memory pressure"); the embedding model (384 dimensions; see [Languages](#languages) for which one and what it covers) handles paraphrase and other languages. The model is downloaded from Hugging Face on the first semantic search and kept in `~/.total-recall/models/`, so a plugin update does not download it again (before 1.6.9 it sat inside the plugin folder). RRF merges the two rankings by position only, because lexical scores and cosine similarities are not comparable.
+Lazy-loaded and fully local: no cloud API, no API key. Vectors are computed once at write time and stored in `vectors.db`. TF-IDF matches exact tokens ("k8s pod OOM" misses "workload killed for memory pressure"); the embedding model (384 dimensions; see [Languages](#languages) for which one and what it covers) handles paraphrase and other languages. The model is downloaded from Hugging Face on the first semantic search and kept in `~/.aide-memoire-ai/models/`, so a plugin update does not download it again (before 1.6.9 it sat inside the plugin folder). RRF merges the two rankings by position only, because lexical scores and cosine similarities are not comparable.
 
 ```bash
 npm install --no-save @huggingface/transformers sqlite-vec better-sqlite3   # or ./install.sh --complete
@@ -172,7 +172,7 @@ npm install --no-save @huggingface/transformers sqlite-vec better-sqlite3   # or
 
 ### Languages
 
-Cross-language search is done by the embedding model, so it works for any language pair the model covers. Text search alone matches only the words you typed; the one extra is a small built-in dictionary of about 28 Romanian ↔ English word pairs (`enableMultilingualSearch`), and no other language has one. With semantic search on: the default `Xenova/paraphrase-multilingual-MiniLM-L12-v2` handles 50+ languages; `Xenova/all-MiniLM-L6-v2` (the default up to 1.6.7) handles English only. When the configured model differs from the one that made the stored vectors, the next start rebuilds the vector index and re-embeds every memory ([TR-R6]). To switch to the English-only model (87 MB instead of 449 MB), set it in `~/.total-recall/config.json` and restart the assistant:
+Cross-language search is done by the embedding model, so it works for any language pair the model covers. Text search alone matches only the words you typed; the one extra is a small built-in dictionary of about 28 Romanian ↔ English word pairs (`enableMultilingualSearch`), and no other language has one. With semantic search on: the default `Xenova/paraphrase-multilingual-MiniLM-L12-v2` handles 50+ languages; `Xenova/all-MiniLM-L6-v2` (the default up to 1.6.7) handles English only. When the configured model differs from the one that made the stored vectors, the next start rebuilds the vector index and re-embeds every memory ([TR-R6]). To switch to the English-only model (87 MB instead of 449 MB), set it in `~/.aide-memoire-ai/config.json` and restart the assistant:
 
 ```json
 { "embeddingModel": "Xenova/all-MiniLM-L6-v2" }
@@ -195,7 +195,7 @@ Models that expect CLS pooling (LaBSE, bge-m3) load but rank worse than mean-poo
 | Event | Script | What it does |
 |---|---|---|
 | `SessionStart` | `pull-org-vault.sh` | `git pull` of the org vault (if configured) |
-| | `build-memory-index.sh` | Runs `dist/build-index-cache.mjs`, the same walk and parser as the server, and writes `.index-cache.txt`. A failed build keeps the previous file and logs to `~/.total-recall/.index-cache.log` |
+| | `build-memory-index.sh` | Runs `dist/build-index-cache.mjs`, the same walk and parser as the server, and writes `.index-cache.txt`. A failed build keeps the previous file and logs to `~/.aide-memoire-ai/.index-cache.log` |
 | | `load-memory-index.sh` | Injects the index (and, in an ADL project, a short architecture summary) into the session |
 | | `check-extract-outcomes.sh` | Warns when at least 3 of the last 5 PreCompact runs failed |
 | | `check-sync-errors.sh` | Warns when org pushes failed since the last success |
@@ -206,7 +206,7 @@ Models that expect CLS pooling (LaBSE, bge-m3) load but rank worse than mean-poo
 
 ### PreCompact capture
 
-Before each context compaction (Claude Code; Gemini/Antigravity when the `claude` CLI is installed), `extract-and-store-memories.sh` sends the last 1 MiB of the session transcript to `claude -p` (your Claude Code login and default model, one call per compaction). Since 1.8.0 the nested run has no tools, MCP servers, skills or saved session. It asks for 0–3 learnings as JSON lines. `store-learning.mjs` writes them to the personal vault and never overwrites a file. Each run appends one line to `~/.total-recall/.extract.log` (`outcome=wrote|nothing|prose|dropped|cli-error|store-error`). A failed `claude -p` also logs its error text as a `claude-error:` line, and a prose-only answer (the model explained instead of printing JSON) is `prose`, with its text in a `claude-prose:` line; neither counts towards the SessionStart warning, which looks only at `cli-error`, `store-error` and `dropped`. Since 1.10 `session-end.sh` runs the same extractor when a session ends, so a session that never compacted is captured too; set `TR_SESSION_END_EXTRACT=0` to switch that run off. The PreCompact run cannot be switched off yet.
+Before each context compaction (Claude Code; Gemini/Antigravity when the `claude` CLI is installed), `extract-and-store-memories.sh` sends the last 1 MiB of the session transcript to `claude -p` (your Claude Code login and default model, one call per compaction). Since 1.8.0 the nested run has no tools, MCP servers, skills or saved session. It asks for 0–3 learnings as JSON lines. `store-learning.mjs` writes them to the personal vault and never overwrites a file. Each run appends one line to `~/.aide-memoire-ai/.extract.log` (`outcome=wrote|nothing|prose|dropped|cli-error|store-error`). A failed `claude -p` also logs its error text as a `claude-error:` line, and a prose-only answer (the model explained instead of printing JSON) is `prose`, with its text in a `claude-prose:` line; neither counts towards the SessionStart warning, which looks only at `cli-error`, `store-error` and `dropped`. Since 1.10 `session-end.sh` runs the same extractor when a session ends, so a session that never compacted is captured too; set `TR_SESSION_END_EXTRACT=0` to switch that run off. The PreCompact run cannot be switched off yet.
 
 - **Saved:** what worked and what didn't, and project context that is not obvious from the code (motivations, constraints, decisions).
 - **Not saved:** code, file paths, git history. All of it can be read from the workspace.
@@ -222,7 +222,7 @@ Both vaults open as Obsidian vaults.
 - Do not put the personal vault in iCloud or Syncthing: it holds `vectors.db` and a nested `.git`.
 - Edit org memories through the assistant, not by hand: the tools refuse to change other authors' org memories, and a hand edit skips the privacy filter.
 - `[[wikilinks]]` are indexed as words; the link graph is not used.
-- Do not use Obsidian Sync on the org vault: only total-recall's git sync runs the privacy filter.
+- Do not use Obsidian Sync on the org vault: only aide-memoire-ai's git sync runs the privacy filter.
 
 ### When a hand edit takes effect
 
@@ -235,7 +235,7 @@ Both vaults open as Obsidian vaults.
 
 ## 📡 Design context
 
-total-recall is an **agent-maintained knowledge base**, a technique the [Thoughtworks Technology Radar Vol. 35](https://www.thoughtworks.com/radar) places in Trial: shared knowledge kept as linked plain-text files (often an Obsidian vault), versioned with git and maintained by a coding agent, with the option to share one across a team. The blip's warning applies here too: generated knowledge drifts from reality unless people keep it accurate, so memories stay readable and editable by hand, and `prune_memories` surfaces the stale ones.
+aide-memoire-ai is an **agent-maintained knowledge base**, a technique the [Thoughtworks Technology Radar Vol. 35](https://www.thoughtworks.com/radar) places in Trial: shared knowledge kept as linked plain-text files (often an Obsidian vault), versioned with git and maintained by a coding agent, with the option to share one across a team. The blip's warning applies here too: generated knowledge drifts from reality unless people keep it accurate, so memories stay readable and editable by hand, and `prune_memories` surfaces the stale ones.
 
 Other Radar items (Vol. 34 and 35) the design follows:
 

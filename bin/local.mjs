@@ -29,7 +29,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'reports', 'tmp',
 
 /**
  * Resolve the plugin directory from a user-given path, cwd, or autodetection: a direct path to
- * the plugin, a path to the repo root (plugin at plugins/total-recall), or walking up from cwd.
+ * the plugin, a path to the repo root (plugin at plugins/aide-memoire-ai), or walking up from cwd.
  * Marker: a directory holding both .claude-plugin/plugin.json and package.json.
  */
 export function resolveLocalPluginRoot({ given, cwd = process.cwd(), fsImpl = fs }) {
@@ -37,11 +37,11 @@ export function resolveLocalPluginRoot({ given, cwd = process.cwd(), fsImpl = fs
   const candidates = [];
   if (given) {
     const g = path.resolve(given);
-    candidates.push(g, path.join(g, 'plugins', 'total-recall'));
+    candidates.push(g, path.join(g, 'plugins', 'aide-memoire-ai'));
   }
   let dir = path.resolve(cwd);
   for (let i = 0; i < 20; i++) {
-    candidates.push(dir, path.join(dir, 'plugins', 'total-recall'));
+    candidates.push(dir, path.join(dir, 'plugins', 'aide-memoire-ai'));
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
@@ -187,13 +187,13 @@ function copyDirRecursive(srcDir, destDir, fsImpl) {
 }
 
 /**
- * Stages a clean "local release" at ~/.total-recall/local-marketplace: a directory marketplace
- * (.claude-plugin/marketplace.json naming LOCAL_MARKETPLACE_NAME, source "./plugins/total-recall")
- * plus plugins/total-recall/ (tracked+untracked-not-ignored files, plus dist/, never node_modules).
+ * Stages a clean "local release" at ~/.aide-memoire-ai/local-marketplace: a directory marketplace
+ * (.claude-plugin/marketplace.json naming LOCAL_MARKETPLACE_NAME, source "./plugins/aide-memoire-ai")
+ * plus plugins/aide-memoire-ai/ (tracked+untracked-not-ignored files, plus dist/, never node_modules).
  * Atomic via a sibling temp dir + rename. Returns { stagingDir, pluginStageDir, fingerprint, changed }.
  */
 export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha }) {
-  const stagingDir = path.join(home, '.total-recall', 'local-marketplace');
+  const stagingDir = path.join(home, '.aide-memoire-ai', 'local-marketplace');
   const buildMetaFile = path.join(stagingDir, '.local-build.json');
 
   const files = listStagingFiles({ pluginDir, run, fsImpl });
@@ -211,12 +211,12 @@ export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha })
     path.join(tmpDir, '.claude-plugin', 'marketplace.json'),
     `${JSON.stringify({
       name: LOCAL_MARKETPLACE_NAME,
-      owner: { name: 'total-recall (local build)' },
-      plugins: [{ name: 'total-recall', source: './plugins/total-recall', description: 'total-recall (local build from a git clone)' }],
+      owner: { name: 'aide-memoire-ai (local build)' },
+      plugins: [{ name: 'aide-memoire-ai', source: './plugins/aide-memoire-ai', description: 'aide-memoire-ai (local build from a git clone)' }],
     }, null, 2)}\n`,
   );
 
-  const pluginStageDir = path.join(tmpDir, 'plugins', 'total-recall');
+  const pluginStageDir = path.join(tmpDir, 'plugins', 'aide-memoire-ai');
   for (const rel of allFiles) {
     copyPreservingMode(path.join(pluginDir, rel), path.join(pluginStageDir, rel), fsImpl);
   }
@@ -233,7 +233,7 @@ export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha })
   // plugin straight from this staging dir (not from its plugins/cache copy), so install.sh Step 7
   // installs the vector-search deps here; dropping them on every re-stage would turn vector
   // search off until the next full npm install.
-  const prevModules = path.join(stagingDir, 'plugins', 'total-recall', 'node_modules');
+  const prevModules = path.join(stagingDir, 'plugins', 'aide-memoire-ai', 'node_modules');
   if (fsImpl.existsSync(prevModules)) {
     try { fsImpl.renameSync(prevModules, path.join(pluginStageDir, 'node_modules')); } catch { /* reinstalled by install.sh */ }
   }
@@ -242,7 +242,7 @@ export function stageLocalRelease({ pluginDir, home, run, fsImpl = fs, gitSha })
   try { fsImpl.rmSync(stagingDir, { recursive: true, force: true }); } catch { /* none yet */ }
   fsImpl.renameSync(tmpDir, stagingDir);
 
-  return { stagingDir, pluginStageDir: path.join(stagingDir, 'plugins', 'total-recall'), fingerprint, changed };
+  return { stagingDir, pluginStageDir: path.join(stagingDir, 'plugins', 'aide-memoire-ai'), fingerprint, changed };
 }
 
 /**
@@ -258,19 +258,19 @@ export function installLocal(forward, own, deps = {}) {
   const given = typeof own.local === 'string' ? own.local : undefined;
   const pluginDir = resolveLocalPluginRoot({ given, cwd, fsImpl });
   if (!pluginDir) {
-    err('total-recall: could not find the plugin (looked for .claude-plugin/plugin.json + package.json). ' +
-      'Pass a path: --local <path to clone or plugins/total-recall>.');
+    err('aide-memoire-ai: could not find the plugin (looked for .claude-plugin/plugin.json + package.json). ' +
+      'Pass a path: --local <path to clone or plugins/aide-memoire-ai>.');
     return 1;
   }
 
   const state = installState(home, claudeDeps.fsImpl ?? fsImpl);
   if (state === 'ours' && !own.force) {
-    err(`total-recall: the marketplace plugin (${LOCAL_PLUGIN_ID.replace(LOCAL_MARKETPLACE_NAME, 'my-claude-plugins')}) is already installed. ` +
-      'Switch to the local build with `claude plugin uninstall total-recall@my-claude-plugins`, or re-run with --force.');
+    err(`aide-memoire-ai: the marketplace plugin (${LOCAL_PLUGIN_ID.replace(LOCAL_MARKETPLACE_NAME, 'my-claude-plugins')}) is already installed. ` +
+      'Switch to the local build with `claude plugin uninstall aide-memoire-ai@my-claude-plugins`, or re-run with --force.');
     return 1;
   }
   if (state === 'foreign' && !own.force) {
-    err('total-recall: another plugin named "total-recall" is installed from a different marketplace. ' +
+    err('aide-memoire-ai: another plugin named "aide-memoire-ai" is installed from a different marketplace. ' +
       'Remove it, or re-run with --force.');
     return 1;
   }
@@ -284,7 +284,7 @@ export function installLocal(forward, own, deps = {}) {
   try {
     ensureBuilt({ pluginDir, run, fsImpl, platform, out });
   } catch (e) {
-    err(`total-recall: ${e.message}`);
+    err(`aide-memoire-ai: ${e.message}`);
     return 1;
   }
 
@@ -292,7 +292,7 @@ export function installLocal(forward, own, deps = {}) {
   try {
     staged = stageLocalRelease({ pluginDir, home, run, fsImpl, gitSha });
   } catch (e) {
-    err(`total-recall: ${e.message}`);
+    err(`aide-memoire-ai: ${e.message}`);
     return 1;
   }
 
@@ -300,7 +300,7 @@ export function installLocal(forward, own, deps = {}) {
   if (claude) {
     out(`Adding the local marketplace ${LOCAL_MARKETPLACE_NAME} …`);
     if (run(claude, ['plugin', 'marketplace', 'add', staged.stagingDir], { inherit: true }).status !== 0) {
-      err('total-recall: could not add the local marketplace.');
+      err('aide-memoire-ai: could not add the local marketplace.');
       return 1;
     }
 
@@ -310,14 +310,14 @@ export function installLocal(forward, own, deps = {}) {
     if (!entry) {
       out(`Installing ${LOCAL_PLUGIN_ID} …`);
       if (run(claude, ['plugin', 'install', LOCAL_PLUGIN_ID], { inherit: true }).status !== 0) {
-        err(`total-recall: \`claude plugin install ${LOCAL_PLUGIN_ID}\` failed. Run it by hand to see the reason.`);
+        err(`aide-memoire-ai: \`claude plugin install ${LOCAL_PLUGIN_ID}\` failed. Run it by hand to see the reason.`);
         return 1;
       }
     } else if (staged.changed || !distOk) {
       out(`${LOCAL_PLUGIN_ID} changed; refreshing (uninstall + install) …`);
       run(claude, ['plugin', 'uninstall', LOCAL_PLUGIN_ID], { inherit: true });
       if (run(claude, ['plugin', 'install', LOCAL_PLUGIN_ID], { inherit: true }).status !== 0) {
-        err(`total-recall: \`claude plugin install ${LOCAL_PLUGIN_ID}\` failed. Run it by hand to see the reason.`);
+        err(`aide-memoire-ai: \`claude plugin install ${LOCAL_PLUGIN_ID}\` failed. Run it by hand to see the reason.`);
         return 1;
       }
       out('Restart running Claude Code sessions to load the new build.');
@@ -328,18 +328,18 @@ export function installLocal(forward, own, deps = {}) {
     // Re-read installPath AFTER install/uninstall+install completed — never reuse a value read before ([R7]).
     entry = readInstalledPlugin(home, LOCAL_PLUGIN_ID, fsImpl);
     if (!entry || !entry.installPath || !fsImpl.existsSync(path.join(entry.installPath, 'install.sh'))) {
-      err(`total-recall: the plugin was installed but no install.sh was found under its installPath. ` +
+      err(`aide-memoire-ai: the plugin was installed but no install.sh was found under its installPath. ` +
         `Run \`claude plugin list\` to check, then \`bash <installPath>/install.sh --plugin-root <installPath> ...\` by hand.`);
       return 1;
     }
 
     const bash = resolveBash({ platform, env: deps.env ?? process.env, fsImpl, run });
     if (!bash) {
-      err('total-recall: on Windows, install.sh needs Git Bash (https://gitforwindows.org/). Install it and run this command again.');
+      err('aide-memoire-ai: on Windows, install.sh needs Git Bash (https://gitforwindows.org/). Install it and run this command again.');
       return EX_UNAVAILABLE;
     }
     // Set up the directory Claude Code actually loads. For a "directory" marketplace that is the
-    // staging dir itself (the MCP server runs from <staging>/plugins/total-recall/dist/index.js,
+    // staging dir itself (the MCP server runs from <staging>/plugins/aide-memoire-ai/dist/index.js,
     // with CLAUDE_PLUGIN_ROOT pointing there), not entry.installPath under plugins/cache —
     // installing the vector-search deps into installPath left the running server without them.
     const r = run(bash, [path.join(staged.pluginStageDir, 'install.sh'), '--plugin-root', staged.pluginStageDir, ...forward], { inherit: true });
@@ -351,7 +351,7 @@ export function installLocal(forward, own, deps = {}) {
   // directly from this same staging path.
   const bash = resolveBash({ platform, env: deps.env ?? process.env, fsImpl, run });
   if (!bash) {
-    err('total-recall: on Windows, install.sh needs Git Bash (https://gitforwindows.org/). Install it and run this command again.');
+    err('aide-memoire-ai: on Windows, install.sh needs Git Bash (https://gitforwindows.org/). Install it and run this command again.');
     return EX_UNAVAILABLE;
   }
   const r = run(bash, [path.join(staged.pluginStageDir, 'install.sh'), '--plugin-root', staged.pluginStageDir, ...forward], { inherit: true });

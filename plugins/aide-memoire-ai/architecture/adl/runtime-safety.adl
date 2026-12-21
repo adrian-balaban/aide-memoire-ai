@@ -1,0 +1,41 @@
+DESCRIPTION Runtime-safety rules: optional native dependencies and the stdio transport
+CATEGORY Engineering Practices
+NAMESPACE TrRuntimeNS
+DEFINE SYSTEM aide-memoire-ai AS tr
+    DEFINE COMPONENT Pure Helpers AS helpers
+    DEFINE COMPONENT State AS state
+    DEFINE COMPONENT Persistence AS persistence
+    DEFINE COMPONENT Search AS search
+    DEFINE COMPONENT Vectors AS vectors
+    DEFINE COMPONENT Tool Registry AS registry
+    DEFINE COMPONENT Tools AS tools
+    DEFINE COMPONENT Server AS server
+    DEFINE COMPONENT Spec AS spec
+
+# One place degrades when a native binding is missing
+ASSERT(Only Vectors loads @huggingface/transformers, better-sqlite3 and sqlite-vec) # [TR-R1]
+
+# stdout IS the MCP transport (JSON-RPC over stdio): diagnostics go to stderr
+ASSERT(No production code writes to stdout) # [TR-R2]
+
+# A missing optional dependency must never fail a search
+ASSERT(When an optional dependency is not loadable, Vectors degrades to TF-IDF search instead of failing) # [TR-R3]
+
+# External processes (git, npm rebuild) start from three known places only, never through a shell
+ASSERT(Only Vectors (native binding self-heal), the Spec exec module and Org sync (server mode, through sync-org-memory.sh) start external processes) # [TR-R4]
+
+# Hooks run without the server bundle, except SessionEnd, which signals the MCP child
+ASSERT(Lifecycle Hooks load server code only through the standalone dist mjs bundles; session-end.sh is the one hook that names dist/index.js) # [TR-R5]
+
+# Two embedding models produce vectors in different spaces, even at the same dimension
+ASSERT(Vectors never ranks a query against vectors made by a different embedding model: on a model change the vector index is rebuilt) # [TR-R6]
+
+# The optional native stack must never be inlined into dist — it is optional at
+# runtime and the bundle must stay loadable without it (TR-R1/R3 rely on this).
+ASSERT(The esbuild bundle keeps the optional native dependencies external, never inlined into dist) # [TR-R7]
+
+# SessionEnd must not block the host and must not recurse into itself (the nested
+# claude -p fires SessionEnd too; TR_EXTRACT_RUNNING=1 breaks the cycle).
+ASSERT(SessionEnd extraction runs detached from the hook and is skipped inside a nested extraction run) # [TR-R8]
+ASSERT(Cross-quantum Couplings: every dynamic coupling found in the hook scripts (marker file, signal) has a DEFINE COMMUNICATION between the same two services in system.adl) # [TR-R9]
+ASSERT(External Edges: every DEFINE COMMUNICATION whose target is a DEFINE EXTERNAL carries # edge: async) # [TR-R10]

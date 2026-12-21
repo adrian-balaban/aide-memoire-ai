@@ -1,0 +1,45 @@
+DESCRIPTION Contracts at the aide-memoire-ai boundaries: strict where one release controls both ends, tolerant where it does not
+CATEGORY Static Coupling
+NAMESPACE TrContractsNS
+DEFINE SYSTEM aide-memoire-ai AS tr
+    DEFINE ACTOR Host Harness AS host-harness
+    DEFINE SERVICE MCP Stdio Server AS mcp-server
+    DEFINE SERVICE Lifecycle Hooks AS hooks
+
+# Tool calls: Zod-validated at the dispatch boundary; schemas change additively only
+DEFINE CONTRACT mcp-tools BETWEEN {Host Harness, MCP Stdio Server} AS STRICT
+# Hook stdin/stdout JSON: the harness adds fields over time; hooks read only what they need
+DEFINE CONTRACT hook-envelope BETWEEN {Host Harness, Lifecycle Hooks} AS NAME-VALUE-PAIRS
+    including {hookEventName, additionalContext, continue, transcript_path, tool_name}
+# Memory files: written by the server, by the hooks, and by teammates on other plugin versions through the org vault
+DEFINE CONTRACT memory-file BETWEEN {MCP Stdio Server, Lifecycle Hooks} AS NAME-VALUE-PAIRS
+    including {title, tags, created, updated, author, schemaVersion}
+# Org index.json: written by one client version and read by another through the shared org vault.
+# Version-guarded (ORG_INDEX_VERSION): a newer file is refused, the legacy flat shape is still read.
+DEFINE CONTRACT org-index BETWEEN {MCP Stdio Server, Lifecycle Hooks} AS NAME-VALUE-PAIRS
+    including {v, entries}
+
+ASSERT(The 17 core tool schemas stay identical to the golden; new tools and spec fields are additive and optional) # [TR-C1]
+ASSERT(A tool call with malformed arguments is rejected at the Zod boundary as an error result, and the server keeps serving) # [TR-C2]
+ASSERT(Every tool error returned to Host Harness has local filesystem paths redacted) # [TR-C3]
+ASSERT(The PostToolUse matcher targets the declared server's write tools only) # [TR-C4]
+ASSERT(Lifecycle Hooks inject SessionStart context only with hookEventName SessionStart) # [TR-C5]
+ASSERT(A memory file with frontmatter keys this version does not know is read without error) # [TR-C6]
+ASSERT(Resources and prompts never change the tools list; the memory index resource frames org entries as untrusted data) # [TR-C7]
+
+# A bare exact-match matcher (`store_memory|update_memory|delete_memory`) never
+# matches the full plugin tool name, so org sync would silently never fire — the
+# matcher must keep a regex meta character (hooks-matcher.test.ts).
+ASSERT(The PostToolUse matcher stays a regex, never a bare exact-match list) # [TR-C8]
+
+# PreCompact finds the transcript only through the stdin hook JSON, never env or cwd guesses.
+ASSERT(PreCompact reads transcript_path from the stdin hook JSON) # [TR-C9]
+ASSERT(Installer Names: the bootstrap's marketplace name, the plugin name and the release ref are the ones marketplace.json declares) # [TR-C11]
+ASSERT(Contract Coverage: every shape the code shows crossing a release boundary has a DEFINE CONTRACT in contracts.adl) # [TR-C12]
+
+# 22 tools today (17 core + 5 spec-driven) and 2 headroom: a new tool family is a deliberate bump here.
+DEFINE CONST MAX_TOOLS = 24
+# Advisory: a contract file changed more often than this between releases is a warning (TR-C13), not a failure.
+DEFINE CONST MAX_CONTRACT_CHANGES_PER_RELEASE = 3
+ASSERT(The server registers at most MAX_TOOLS tools) # [TR-C10]
+ASSERT(Contract files change at most MAX_CONTRACT_CHANGES_PER_RELEASE times between releases (warning only)) # [TR-C13]

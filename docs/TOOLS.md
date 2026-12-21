@@ -41,7 +41,7 @@ The five architecture tools are on by default. Switch them off one by one (`spec
 4. `search_index` when the key is not in the index (metadata only, no file reads).
 5. `recall_memory(full=false)`, then `full=true` if you need content.
 
-The source is [the memory-workflow skill](../plugins/total-recall/skills/memory-workflow/SKILL.md).
+The source is [the memory-workflow skill](../plugins/aide-memoire-ai/skills/memory-workflow/SKILL.md).
 
 ## Export format
 

@@ -1,0 +1,43 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/pull-org-vault.sh", "timeout": 30 },
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/build-memory-index.sh", "timeout": 15 },
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/load-memory-index.sh", "timeout": 5 },
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/check-sync-errors.sh", "timeout": 5 },
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/check-extract-outcomes.sh", "timeout": 5 }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "mcp_aide-memoire-ai_(store_memory|update_memory|delete_memory)",
+        "hooks": [
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/sync-org-memory.sh", "timeout": 30 }
+        ]
+      },
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/architecture-change.sh", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreCompress": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/extract-and-store-memories.sh", "timeout": 60 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${extensionPath}/hooks/scripts/session-end.sh", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}
