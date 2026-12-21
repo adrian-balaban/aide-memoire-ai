@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    setupFiles: ['src/__tests__/setup-env.ts'],   // strips AIDE_MEMOIRE_AI_DIR / TOTAL_RECALL_DIR
     pool: 'forks',
     maxWorkers: 1,   // run test files sequentially — index.ts has module-level state
     // Keep the default `npm test` suite as unit + component only. Integration

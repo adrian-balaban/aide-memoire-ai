@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    setupFiles: ['src/__tests__/setup-env.ts'],   // strips AIDE_MEMOIRE_AI_DIR / TOTAL_RECALL_DIR
     pool: 'forks',
     maxWorkers: 1, // spawn real processes — never run in parallel
     include: ['src/__tests__/integration/**/*.test.ts'],

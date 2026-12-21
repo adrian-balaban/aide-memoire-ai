@@ -3,6 +3,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { resolveDataDir } from '../scripts/data-dir.mjs';
 
 // ─── Paths ───────────────────────────────────────────────────────────────────
 
@@ -12,7 +13,11 @@ import * as path from 'path';
 // that redirect was ignored and the suite's rmSync(PERSONAL_VAULT) wiped the real
 // ~/.aide-memoire-ai (2026-10-27). os.homedir() stays the fallback (unset HOME, Windows).
 export const HOME = process.env.HOME || os.homedir();
-export const AIDE_MEMOIRE_AI_DIR = path.join(HOME, '.aide-memoire-ai');
+// The data dir: ~/.aide-memoire-ai, or the legacy ~/.total-recall moved there on first
+// use after the 3.0 upgrade (scripts/data-dir.mjs holds the rule, shared with hooks).
+// DATA_DIR.state is 'conflict' or 'error' when the move could not happen.
+export const DATA_DIR = resolveDataDir(HOME, process.env);
+export const AIDE_MEMOIRE_AI_DIR = DATA_DIR.dir;
 export const CONFIG_PATH = path.join(AIDE_MEMOIRE_AI_DIR, 'config.json');
 
 export interface AideMemoireAiConfig {

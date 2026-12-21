@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-AIDE_MEMOIRE_AI_DIR="${AIDE_MEMOIRE_AI_DIR:-$HOME/.aide-memoire-ai}"
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 LOG="$AIDE_MEMOIRE_AI_DIR/.session-end.log"
 
 # Claude Code passes the hook input as JSON on stdin (session_id, transcript_path,

@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { parseFrontmatter, stringifyFrontmatter, withExecutiveSummary } from '../frontmatter.js';
 import { clampImportanceScore } from '../ebbinghaus.js';
-import { ORG_VAULT, PERSONAL_VAULT, HOME, ensureDir, NO_PRUNE_TAG, loadConfig } from '../paths.js';
+import { ORG_VAULT, PERSONAL_VAULT, AIDE_MEMOIRE_AI_DIR, CONFIG_PATH, ensureDir, NO_PRUNE_TAG, loadConfig } from '../paths.js';
 import { slugify, keyFromPath, tokenEstimate, sizeWarning, deriveCategory, assertLstat, isReservedKey } from '../vault-scan.js';
 import { memIndex, recordError } from '../state.js';
 import { registerDocument } from '../tfidf.js';
@@ -31,12 +31,11 @@ import { wrapHandler, TOOL_ANNOTATIONS } from './registry.js';
 // missing/corrupt config is treated as "not configured".
 export function orgVaultConfigured(): boolean {
   try {
-    const cfgPath = path.join(HOME, '.aide-memoire-ai', 'config.json');
-    const raw = fs.readFileSync(cfgPath, 'utf8');
+    const raw = fs.readFileSync(CONFIG_PATH, 'utf8');
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed.orgRepo === 'string' && parsed.orgRepo) return true;
   } catch { /* fall through to the .git check */ }
-  return fs.existsSync(path.join(HOME, '.aide-memoire-ai', 'org', '.git'));
+  return fs.existsSync(path.join(AIDE_MEMOIRE_AI_DIR, 'org', '.git'));
 }
 
 export function storeMemory(args: any): any {

@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { parseFrontmatter, stringifyFrontmatter } from '../dist/frontmatter.mjs';
 import { privacyCheck, sanitizeAllowedDomains } from '../dist/privacy-filter.mjs';
 import { atomicWrite, cleanupInFlightTmp } from './atomic-write.mjs';
+import { resolveDataDir } from './data-dir.mjs';
 
-const AIDE_MEMOIRE_AI_DIR = path.join(os.homedir(), '.aide-memoire-ai');
+const AIDE_MEMOIRE_AI_DIR = resolveDataDir(os.homedir()).dir;
 
 function loadConfig() {
   try {
@@ -560,7 +561,7 @@ if (!invokedDirectly) {
   // not "errors arrived since the last good sync". Best-effort: a stamp failure
   // must not turn a successful sync into a reported failure.
   try {
-    const okPath = path.join(os.homedir(), '.aide-memoire-ai', 'org', '.sync-ok');
+    const okPath = path.join(AIDE_MEMOIRE_AI_DIR, 'org', '.sync-ok');
     fs.mkdirSync(path.dirname(okPath), { recursive: true });
     fs.writeFileSync(okPath, new Date().toISOString());
   } catch {}
@@ -568,7 +569,7 @@ if (!invokedDirectly) {
   // Log to a persistent file so sync failures are discoverable — the PostToolUse hook
   // backgrounds this process, so stderr is otherwise lost. Exit 0 keeps the hook
   // non-blocking (see setup/SKILL.md "Hook output format" gotcha).
-  const logPath = path.join(os.homedir(), '.aide-memoire-ai', 'org', '.sync-errors.log');
+  const logPath = path.join(AIDE_MEMOIRE_AI_DIR, 'org', '.sync-errors.log');
   try {
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
     fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${e.message}\n`);

@@ -93,6 +93,10 @@ suite('sync-org-memory.sh hook plumbing (#2: stdin parse + --delete routing)', (
     const helperPath = path.join(fakeRoot, 'hooks', 'scripts', '_resolve-node.sh');
     fs.copyFileSync(REAL_HELPER, helperPath);
     fs.chmodSync(helperPath, 0o755);
+    // ...and _resolve-data-dir.sh (3.0 rename), which runs scripts/data-dir.mjs only when a
+    // legacy ~/.total-recall is present (never here), so the real helper is copied alone.
+    fs.copyFileSync(path.resolve(__dirname, '..', '..', 'hooks', 'scripts', '_resolve-data-dir.sh'),
+      path.join(fakeRoot, 'hooks', 'scripts', '_resolve-data-dir.sh'));
     fs.writeFileSync(path.join(fakeRoot, 'scripts', 'sync-org-memory.mjs'), STUB_MJS);
     // The .sh backgrounds build-memory-index.sh; keep it a harmless no-op.
     const bmi = path.join(fakeRoot, 'hooks', 'scripts', 'build-memory-index.sh');

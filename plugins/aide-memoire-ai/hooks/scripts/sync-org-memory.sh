@@ -2,6 +2,7 @@
 set -euo pipefail
 
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-node.sh"   # sets NODE_BIN (nvm/stripped-PATH safe)
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 
 # Claude Code delivers the PostToolUse payload as JSON on STDIN, not as argv.
 # The old code read "$1" (always empty here) and then a nonexistent "tool_result"
@@ -101,9 +102,9 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-QUEUE_DIR="$HOME/.aide-memoire-ai/org/.sync-queue"
-LOCK="$HOME/.aide-memoire-ai/org/.sync.lock"
-SYNC_LOG="$HOME/.aide-memoire-ai/org/.sync.log"
+QUEUE_DIR="$AIDE_MEMOIRE_AI_DIR/org/.sync-queue"
+LOCK="$AIDE_MEMOIRE_AI_DIR/org/.sync.lock"
+SYNC_LOG="$AIDE_MEMOIRE_AI_DIR/org/.sync.log"
 mkdir -p "$(dirname "$QUEUE_DIR")"
 mkdir -p "$QUEUE_DIR"
 
@@ -239,7 +240,7 @@ fi
 # orgSync "server" (config.json): the MCP server pushes org writes itself (src/org-sync.ts runs
 # this very script with a synthesized payload and ORG_SYNC_FROM_SERVER=1). Any other caller, i.e.
 # the PostToolUse hook, does nothing for org keys, so a write is never pushed twice.
-ORG_SYNC_MODE=$(CONFIG_FILE="$HOME/.aide-memoire-ai/config.json" "$NODE_BIN" -e "try{process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.env.CONFIG_FILE,'utf8')).orgSync||''))}catch{}" 2>/dev/null || echo "")
+ORG_SYNC_MODE=$(CONFIG_FILE="$AIDE_MEMOIRE_AI_DIR/config.json" "$NODE_BIN" -e "try{process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.env.CONFIG_FILE,'utf8')).orgSync||''))}catch{}" 2>/dev/null || echo "")
 if [ "$ORG_SYNC_MODE" = "server" ] && [ "${ORG_SYNC_FROM_SERVER:-}" != "1" ]; then
   case "$KEY" in org/*) echo '{"continue":true}'; exit 0;; esac
 fi

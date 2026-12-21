@@ -9,6 +9,7 @@
 set -euo pipefail
 
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-node.sh"   # sets NODE_BIN (nvm/stripped-PATH safe)
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 
 # Claude Code passes hook input as JSON on stdin; transcript_path is a common
 # field there (NOT a CLAUDE_TRANSCRIPT_PATH env var — that env var is never set,
@@ -50,7 +51,7 @@ EXTRACT_DECISIONS=$("$NODE_BIN" --input-type=module -e '
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 const { pathToFileURL } = await import("node:url");
 const { parseSpecConfig } = await import(pathToFileURL(process.argv[1]).href);
-let raw; try { raw = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".aide-memoire-ai", "config.json"), "utf8")).specDriven; } catch {}
+let raw; try { raw = JSON.parse(fs.readFileSync(path.join(process.env.AIDE_MEMOIRE_AI_DIR, "config.json"), "utf8")).specDriven; } catch {}
 process.stdout.write(parseSpecConfig(raw).extractDecisions ? "1" : "0");
 ' "$SCRIPT_DIR/../../dist/spec-config.mjs" 2>/dev/null || echo 0)
 if [ "$EXTRACT_DECISIONS" = "1" ]; then
@@ -70,7 +71,7 @@ fi
 # which persists its backgrounded children's stderr to ~/.aide-memoire-ai/org/.sync.log
 # for the same discoverability. stdout stays clean (the hook only emits the
 # final {"continue":true}); only stderr is tee'd to the log.
-EXTRACT_LOG="$HOME/.aide-memoire-ai/.extract.log"
+EXTRACT_LOG="$AIDE_MEMOIRE_AI_DIR/.extract.log"
 # Which lifecycle event ran this extraction: PreCompact (default) or SessionEnd,
 # which re-runs this script detached (session-end.sh). Sanitised: it lands in a
 # log line that check-extract-outcomes.sh greps.

@@ -361,6 +361,17 @@ fi
 # Step 2 — Create vault directories
 # --------------------------------------------------------------------------
 step "Step 2 — Create vault directories"
+# 3.0 rename: move a 2.x ~/.total-recall to ~/.aide-memoire-ai BEFORE creating anything
+# here; creating ~/.aide-memoire-ai first would turn the move into a two-directory conflict.
+# shellcheck source=hooks/scripts/_resolve-data-dir.sh
+. "$PLUGIN_ROOT/hooks/scripts/_resolve-data-dir.sh"
+VAULT_HOME="$AIDE_MEMOIRE_AI_DIR"
+CONFIG_FILE="$VAULT_HOME/config.json"
+case "$AIDE_MEMOIRE_AI_DIR_STATE" in
+  migrated) ok "Moved ~/.total-recall to ~/.aide-memoire-ai (the old path is now a symlink)";;
+  conflict) warn "Both ~/.total-recall and ~/.aide-memoire-ai hold data; using ~/.total-recall. Merge them by hand and remove one.";;
+  error|no-node) warn "Could not move ~/.total-recall to ~/.aide-memoire-ai; using ~/.total-recall.";;
+esac
 PERSONAL_VAULT="$VAULT_HOME/personal-vault"
 ORG_VAULT="$VAULT_HOME/org/org-vault"
 ORG_DIR="$VAULT_HOME/org"

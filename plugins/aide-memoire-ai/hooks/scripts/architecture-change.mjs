@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { resolveDataDir } from '../../scripts/data-dir.mjs';
 import { parseSpecConfig, isArchitectureFile } from '../../dist/spec-config.mjs';
 
 export function respond(input, cfg) {
@@ -33,7 +34,7 @@ if (isMain) {
     let out = { continue: true };
     try {
       let cfgRaw;
-      try { cfgRaw = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.aide-memoire-ai', 'config.json'), 'utf8')).specDriven; } catch { /* defaults */ }
+      try { cfgRaw = JSON.parse(fs.readFileSync(path.join(resolveDataDir(os.homedir()).dir, 'config.json'), 'utf8')).specDriven; } catch { /* defaults */ }
       out = respond(JSON.parse(raw), parseSpecConfig(cfgRaw));
     } catch { /* malformed input: no-op */ }
     process.stdout.write(JSON.stringify(out));

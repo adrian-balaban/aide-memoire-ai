@@ -7,7 +7,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
-CONFIG="$HOME/.aide-memoire-ai/config.json"
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
+CONFIG="$AIDE_MEMOIRE_AI_DIR/config.json"
 HOOK_STDIN=$(cat 2>/dev/null || true)
 
 # Fast path: default extensions, and no custom extensions configured.

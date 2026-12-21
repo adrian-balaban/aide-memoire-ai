@@ -13,6 +13,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 # shellcheck source=_resolve-node.sh
 . "$SCRIPT_DIR/_resolve-node.sh"
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 
 NODE_BIN="${NODE_BIN:-node}"
 BUNDLE="$SCRIPT_DIR/../../dist/build-index-cache.mjs"

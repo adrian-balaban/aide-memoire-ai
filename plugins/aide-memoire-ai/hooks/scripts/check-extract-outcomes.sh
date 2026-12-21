@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 set -euo pipefail
 
 # E4: surface PreCompact extraction failures at session start. extract-and-store-
@@ -12,7 +13,7 @@ set -euo pipefail
 # from before 1.6.4) or a healthy window → silent. The warning text is STATIC, like
 # check-sync-errors.sh, so log content can never break the hook's JSON output.
 
-LOG="$HOME/.aide-memoire-ai/.extract.log"
+LOG="$AIDE_MEMOIRE_AI_DIR/.extract.log"
 WINDOW=5
 FAIL_MIN=3
 

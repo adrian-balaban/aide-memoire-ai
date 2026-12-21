@@ -17,10 +17,12 @@ import path from 'node:path';
 import os from 'node:os';
 import { stringifyFrontmatter, withExecutiveSummary } from '../../dist/frontmatter.mjs';
 import { atomicWrite, cleanupInFlightTmp } from '../../scripts/atomic-write.mjs';
+import { resolveDataDir } from '../../scripts/data-dir.mjs';
 import { pickSpecFields, hasSpecFields, FRONTMATTER_SCHEMA_VERSION } from '../../dist/spec-fields.mjs';
 
-const CONFIG_FILE = path.join(os.homedir(), '.aide-memoire-ai', 'config.json');
-let VAULT = path.join(os.homedir(), '.aide-memoire-ai', 'personal-vault');
+const DATA_DIR = resolveDataDir(os.homedir()).dir;
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+let VAULT = path.join(DATA_DIR, 'personal-vault');
 try {
   if (fs.existsSync(CONFIG_FILE)) {
     const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
@@ -164,7 +166,7 @@ process.stdin.on('end', () => {
   // the poll window — same-session visibility, no extra boot.
   if (written > 0) {
     try {
-      const marker = path.join(os.homedir(), '.aide-memoire-ai', '.reconcile-requested');
+      const marker = path.join(DATA_DIR, '.reconcile-requested');
       fs.mkdirSync(path.dirname(marker), { recursive: true });
       // utimesSync with now updates mtime on an existing file (cheap re-reconcile
       // trigger) and is a no-op-ish create on a missing one via openSync+'w'.

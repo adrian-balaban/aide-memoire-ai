@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 set -euo pipefail
 
 # 4.4 (REVIEW 1.6): surface org-sync push failures at session start.
@@ -15,7 +16,7 @@ set -euo pipefail
 # interpolation of the error line) so a teammate-pushed frontmatter value with a
 # quote/backslash can't break the hook's JSON output.
 
-ORG_DIR="$HOME/.aide-memoire-ai/org"
+ORG_DIR="$AIDE_MEMOIRE_AI_DIR/org"
 ERR_LOG="$ORG_DIR/.sync-errors.log"
 OK_MARKER="$ORG_DIR/.sync-ok"
 

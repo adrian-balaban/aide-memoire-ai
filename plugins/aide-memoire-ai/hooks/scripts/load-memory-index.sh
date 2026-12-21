@@ -4,7 +4,8 @@ export LC_ALL=C.UTF-8   # ${#var} must count characters, not bytes
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 . "$SCRIPT_DIR/_resolve-node.sh"   # sets NODE_BIN (nvm/stripped-PATH safe; see statusline.sh)
-CACHE="$HOME/.aide-memoire-ai/.index-cache.txt"
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
+CACHE="$AIDE_MEMOIRE_AI_DIR/.index-cache.txt"
 
 # 8.4 (REVIEW 9.4): hook-level dedup. If two aide-memoire-ai servers are running
 # in the same session (two CLI clients, or a multi-instance setup), SessionStart
@@ -63,8 +64,22 @@ $PLUGIN_ROOT/.mcp.json does not declare the aide-memoire-ai server, so no aide-m
 "
 fi
 
+# 3.0 rename: when ~/.total-recall could not be moved to ~/.aide-memoire-ai (both hold
+# data, or the move failed), the plugin keeps using the old directory. Say so.
+DATA_DIR_WARNING=""
+case "${AIDE_MEMOIRE_AI_DIR_STATE:-}" in
+  conflict) DATA_DIR_WARNING="
+### ⚠ Two data directories
+Both ~/.total-recall and ~/.aide-memoire-ai hold data, so aide-memoire-ai is still using ~/.total-recall and has moved nothing. Tell the user. Fix: merge the two by hand, remove one of them, then start a new session.
+" ;;
+  error|no-node) DATA_DIR_WARNING="
+### ⚠ Data directory not moved
+~/.total-recall could not be moved to ~/.aide-memoire-ai (see the hook's stderr), so aide-memoire-ai is still using ~/.total-recall. Tell the user.
+" ;;
+esac
+
 INSTRUCTIONS_HEAD="## aide-memoire-ai v$VERSION — Active Memory Index
-$MCP_WARNING
+$MCP_WARNING$DATA_DIR_WARNING
 aide-memoire-ai v$VERSION active. The index below lists the top memories by importance, not the whole vault.
 
 ### Retrieval Decision Tree
@@ -114,7 +129,7 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
 
 # [TR-D12] Org entries are teammate-written: frame them as data (or drop/shorten
 # them per config orgInjection). If framing fails, fail closed: drop org lines.
-FRAMED=$(printf '%s\n' "$INDEX_CONTENT" | CONFIG_FILE="$HOME/.aide-memoire-ai/config.json" "$NODE_BIN" "$SCRIPT_DIR/frame-org-index.mjs" 2>/dev/null) \
+FRAMED=$(printf '%s\n' "$INDEX_CONTENT" | CONFIG_FILE="$AIDE_MEMOIRE_AI_DIR/config.json" "$NODE_BIN" "$SCRIPT_DIR/frame-org-index.mjs" 2>/dev/null) \
   && INDEX_CONTENT="$FRAMED" \
   || INDEX_CONTENT=$(printf '%s\n' "$INDEX_CONTENT" | grep -v '^- org/' || true)
 

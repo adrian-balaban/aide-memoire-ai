@@ -2,10 +2,11 @@
 set -euo pipefail
 
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-node.sh"   # sets NODE_BIN (nvm/stripped-PATH safe)
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/_resolve-data-dir.sh"   # sets AIDE_MEMOIRE_AI_DIR (migrates ~/.total-recall once)
 
-ORG_VAULT="$HOME/.aide-memoire-ai/org"
+ORG_VAULT="$AIDE_MEMOIRE_AI_DIR/org"
 BRANCH="knowledge"
-CONFIG_FILE="$HOME/.aide-memoire-ai/config.json"
+CONFIG_FILE="$AIDE_MEMOIRE_AI_DIR/config.json"
 
 if [ -f "$CONFIG_FILE" ]; then
   ORG_VAULT=$("$NODE_BIN" -e "try { const c=JSON.parse(require('fs').readFileSync('$CONFIG_FILE','utf8')); let p=c.orgVault; if(p){ p=p.replace(/^~(?=\/|$)/, require('os').homedir()); p=require('path').dirname(require('path').resolve(p)); } console.log(p || '$ORG_VAULT'); } catch { console.log('$ORG_VAULT'); }")
@@ -88,7 +89,7 @@ if [ ! -d "$ORG_VAULT/.git" ]; then
   fi
   # The server polls for this marker; drop it so a running session reconciles
   # the newly cloned org memories without requiring a restart.
-  touch "$HOME/.aide-memoire-ai/.reconcile-requested"
+  touch "$AIDE_MEMOIRE_AI_DIR/.reconcile-requested"
   echo '{"continue":true,"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Org vault cloned."}}'
   exit 0
 fi
@@ -106,7 +107,7 @@ if git pull --ff-only --no-recurse-submodules origin "$BRANCH" 2>/dev/null; then
   else
     # Ask the running server to reconcile so teammates' pushed memories surface
     # without a session restart.
-    touch "$HOME/.aide-memoire-ai/.reconcile-requested"
+    touch "$AIDE_MEMOIRE_AI_DIR/.reconcile-requested"
     echo "{\"continue\":true,\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Org vault updated: $BEFORE -> $AFTER\"}}"
   fi
 else

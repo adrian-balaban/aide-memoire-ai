@@ -11,9 +11,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { resolveDataDir } from '../../scripts/data-dir.mjs';
 import { parseSpecConfig, isArchitectureFile } from '../../dist/spec-config.mjs';
 
-const TR = path.join(os.homedir(), '.aide-memoire-ai');
+const TR = resolveDataDir(os.homedir()).dir;
 const MAX_DEPTH = 4;
 const MAX_ENTRIES = 3000;
 

@@ -1152,3 +1152,55 @@ pullSuite('pull-org-vault.sh (#5)', () => {
     fs.rmSync(s.home, { recursive: true, force: true });
   });
 }, 60000);
+
+// 3.0 rename: the first SessionStart hook after the upgrade moves a 2.x ~/.total-recall
+// to ~/.aide-memoire-ai (hooks/scripts/_resolve-data-dir.sh → scripts/data-dir.mjs).
+describe.skipIf(!OK)('data-dir migration from the hooks (3.0 rename)', () => {
+  function legacyHome(prefix: string) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    const pluginRoot = path.join(home, 'plug');
+    fs.mkdirSync(pluginRoot, { recursive: true });
+    fs.writeFileSync(path.join(pluginRoot, 'package.json'), '{"version":"9.9.9"}');
+    fs.mkdirSync(path.join(home, '.total-recall', 'personal-vault', 'decisions'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.total-recall', 'personal-vault', 'decisions', 'a.md'), '# a\n');
+    fs.writeFileSync(path.join(home, '.total-recall', '.index-cache.txt'), '1\n- decisions/a: A [] (decisions)\n');
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, CLAUDE_PLUGIN_ROOT: pluginRoot, NODE_BIN: process.execPath };
+    delete env.AIDE_MEMOIRE_AI_DIR;
+    delete env.TOTAL_RECALL_DIR;
+    delete env.AIDE_MEMOIRE_AI_DIR_STATE;
+    return { home, env };
+  }
+
+  it('load-memory-index.sh moves the legacy dir, leaves a symlink and injects its index', () => {
+    const { home, env } = legacyHome('am-hook-migrate-');
+    try {
+      const r = spawnSync('bash', [LOAD_SCRIPT], { encoding: 'utf8', stdio: 'pipe', env });
+      expect(r.status).toBe(0);
+      expect(fs.lstatSync(path.join(home, '.aide-memoire-ai')).isDirectory()).toBe(true);
+      expect(fs.lstatSync(path.join(home, '.total-recall')).isSymbolicLink()).toBe(true);
+      expect(fs.existsSync(path.join(home, '.aide-memoire-ai', 'personal-vault', 'decisions', 'a.md'))).toBe(true);
+      const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
+      expect(ctx).toContain('decisions/a');
+      expect(ctx).not.toContain('Two data directories');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('load-memory-index.sh on a conflict keeps both dirs and tells the user', () => {
+    const { home, env } = legacyHome('am-hook-conflict-');
+    try {
+      fs.mkdirSync(path.join(home, '.aide-memoire-ai'));
+      fs.writeFileSync(path.join(home, '.aide-memoire-ai', 'keep.txt'), 'x');
+      const r = spawnSync('bash', [LOAD_SCRIPT], { encoding: 'utf8', stdio: 'pipe', env });
+      expect(r.status).toBe(0);
+      expect(fs.lstatSync(path.join(home, '.total-recall')).isDirectory()).toBe(true);
+      expect(fs.readFileSync(path.join(home, '.aide-memoire-ai', 'keep.txt'), 'utf8')).toBe('x');
+      const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
+      expect(ctx).toContain('Two data directories');
+      expect(ctx).toContain('decisions/a'); // the legacy dir's index is still served
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
